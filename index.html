@@ -5222,6 +5222,32 @@ function planDrop(enc){
 }
 function delDay_(l){ return String(l&&(l.delivery_completed||l.delivery_scheduled)||'').slice(0,10); }
 /* DISPATCH-REPAIR-004: explicit exact-number lookup, never a request per keystroke. */
+/* REFRESH-SUPA r1 · per-company route for the Refresh and "find missing order" buttons.
+   refresh_endpoint (the Apps Script web app) stays the default for every company. A company listed in
+   refresh_sb_companies uses refresh_endpoint_sb instead - and only when that value is this project's own function
+   address. The choice is read again after 5 minutes, so a switch or a way back needs no page reload. */
+var SD_RF_ROUTE = { at: 0, p: null };
+function sdRefreshRoute_(){
+  if (SD_RF_ROUTE.p && Date.now() - SD_RF_ROUTE.at < 300000) return SD_RF_ROUTE.p;
+  SD_RF_ROUTE.at = Date.now();
+  SD_RF_ROUTE.p = sb.from('app_settings').select('key,txt_value').in('key',['refresh_endpoint','refresh_endpoint_sb','refresh_sb_companies'])
+    .then(function(r){ if (!r || r.error) throw new Error('settings');
+      var m = {}; (r.data || []).forEach(function(x){ m[x.key] = x.txt_value || ''; }); return m; })
+    .catch(function(){ SD_RF_ROUTE.p = null; return null; });
+  return SD_RF_ROUTE.p;
+}
+function sdRefreshSbOk_(u){
+  try { var x = new URL(u), own = new URL(SB_URL);
+    return x.protocol === 'https:' && x.origin === own.origin && x.pathname === '/functions/v1/sd-refresh' && !x.search && !x.hash && !x.username && !x.password;
+  } catch(e){ return false; }
+}
+function sdRefreshEndpointFor_(m, companyCode){
+  if (!m) return null;
+  var code = String(companyCode || '').toUpperCase();
+  var list = String(m.refresh_sb_companies || '').toUpperCase().split(/[,\s]+/).filter(Boolean);
+  if (code && list.indexOf(code) >= 0 && sdRefreshSbOk_(m.refresh_endpoint_sb)) return { url: m.refresh_endpoint_sb, sb: true };
+  return m.refresh_endpoint ? { url: m.refresh_endpoint, sb: false } : null;
+}
 var SD_MISSING_BUSY = {};
 function sdMissingSearchButton_(){
   var q=String(PQ||'').trim();
@@ -5229,7 +5255,7 @@ function sdMissingSearchButton_(){
   return "<div style='margin-top:8px'><button class='fixbtn' onclick=\"sdFindMissingOrder('"+encodeURIComponent(q)+"',this)\">ზუსტი ნომრით SD-ში ძებნა</button> <span class='muted' style='font-size:12px'>ეძებს მხოლოდ არჩეულ კომპანიაში</span></div>";
 }
 async function sdFindMissingOrder(enc,button){
-  var number=decodeURIComponent(enc), company=COID(), busyKey=company+'|'+number;
+  var number=decodeURIComponent(enc), company=COID(), companyCode=COCODE(), busyKey=company+'|'+number;
   if(!company || SD_MISSING_BUSY[busyKey]) return;
   SD_MISSING_BUSY[busyKey]=true;
   var label=button.textContent; button.disabled=true; button.textContent='SD-ში მოწმდება…';
@@ -5238,11 +5264,11 @@ async function sdFindMissingOrder(enc,button){
   try {
     var session=await sb.auth.getSession(), token=session.data&&session.data.session&&session.data.session.access_token;
     if(!token) throw new Error('no_session');
-    var endpoint=await sb.from('app_settings').select('txt_value').eq('key','refresh_endpoint').maybeSingle();
-    if(endpoint.error || !endpoint.data || !endpoint.data.txt_value) throw new Error('no_endpoint');
-    var url=new URL(endpoint.data.txt_value);
-    // Existing application setting only; no caller-supplied destination.
-    if(url.origin!=='https://script.google.com' || !/\/exec$/.test(url.pathname)) throw new Error('bad_endpoint');
+    var route=sdRefreshEndpointFor_(await sdRefreshRoute_(), companyCode);
+    if(!route) throw new Error('no_endpoint');
+    var url=new URL(route.url);
+    // Existing application settings only; no caller-supplied destination (REFRESH-SUPA r1: the Apps Script web app, or this project's own function).
+    if(!route.sb && (url.origin!=='https://script.google.com' || !/\/exec$/.test(url.pathname))) throw new Error('bad_endpoint');
     url.searchParams.set('action','refreshOrderCo');
     var response=await fetch(url.toString(),{method:'POST',headers:{'Content-Type':'text/plain'},signal:controller.signal,
       body:JSON.stringify({sub:'import_missing',order:number,company_id:company,token:token})});
@@ -6394,6 +6420,7 @@ function sdDelWarn_(l){
        judged against this value, never against whatever company happens to be
        selected when the reply lands. */
     var co0 = (function(){ try{ return COID(); }catch(e){ return null; } })();
+    var code0 = (function(){ try{ return COCODE(); }catch(e){ return null; } })();   /* REFRESH-SUPA r1 */
     if (!ord || !co0) return false;
     // Publisher review: the canary uses the same signed-in UI and request
     // contract, but reaches the staged route before global activation.
@@ -6402,7 +6429,7 @@ function sdDelWarn_(l){
     var k = rfKey_(co0, ord);
     if (RF_BUSY[k]) return false; RF_BUSY[k]=1;
     var old = btn?btn.textContent:''; if (btn){ btn.textContent='⏳'; btn.disabled=true; }
-    rfEndpoint_().then(function(ep){ var tk=rfToken_(); if(!ep) throw new Error('no_endpoint'); if(!tk) throw new Error('no_token');
+    sdRefreshRoute_().then(function(m){ var rt=sdRefreshEndpointFor_(m, code0), ep=rt&&rt.url, tk=rfToken_(); if(!ep) throw new Error('no_endpoint'); if(!tk) throw new Error('no_token');
       return fetch(ep+'?action='+rfAction,{method:'POST',headers:{'Content-Type':'text/plain'},
         /* the captured company goes through the authorized path; the server
            still re-derives and re-checks it, this does not grant anything */
