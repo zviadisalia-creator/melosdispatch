@@ -1131,7 +1131,7 @@ function critFetch_(name, co){
   if(!co) return Promise.reject(new Error('no_company'));
   switch(name){
     case 'doc_hist': return selAll_(function(){ return sb.from('doc_hist_exemption').select('company_id,order_number,scope,revoked_at').eq('company_id',co).eq('scope','invoice_bol').is('revoked_at',null); },'order_number');
-    case 'loads':   return selAll_(function(){ return sb.from('loads').select(LOAD_COLS_).eq('company_id', co).is('deleted_at', null); },'order_number');
+    case 'loads':   return (function(lkp){ return selAll_(function(){ return sb.from('loads').select(LOAD_COLS_).eq('company_id', co).is('deleted_at', null); },'order_number').then(function(rows){ return drvLockApply_(rows, lkp); }); })(drvLockRows_(co));   /* DOS-REASSIGN-20261130 */
     case 'actions': return selAll_(function(){ return sb.from('load_actions').select('*').eq('company_id', co); },'order_number');
     case 'plan':    return selAll_(function(){ return sb.from('day_plan').select('*').eq('company_id', co).gte('work_day', addDays_(ymd_(new Date()),-21)); },'id');
     case 'waivers': return selAll_(function(){ return sb.from('load_waivers').select('*').eq('company_id', co).gte('work_day', addDays_(ymd_(new Date()),-21)); },'id');
@@ -3471,6 +3471,26 @@ function dedupeLoads_(){
 /* SD-ში ტვირთის ხელახლა assign-ისას loads.driver_name ძველი მძღოლისა რჩება
    (ატრიბუციის ფუნქცია მხოლოდ ცარიელ ველს ავსებდა). driver_id_sd კი ახლდება —
    ამიტომ სახელს ID-ის მიხედვით ვირჩევთ: რომელი სახელიც ამ ID-ს ყველაზე ხშირად აქვს. */
+/* DOS-REASSIGN-20261130: SD-მა მძღოლი შეცვალა (ან მენეჯერმა მძღოლი მიაბა) — ტვირთი თავის ამჟამინდელ SD ID-ზეა „ჩაკეტილი“
+   (ცხრილი loads_driver_lock): სახელი მხოლოდ ამ მძღოლის მიბმიდან მოდის (მიბმამდე ცარიელია) და ID-ით სახელის შერჩევა მას სახელს
+   არ უცვლის. ჩანაწერებს მხოლოდ სერვერი წერს; აქ ერთი პატარა წაკითხვაა კომპანიაზე, ტვირთების წაკითხვის პარალელურად (გვერდებად, არა უმეტეს 6 წამისა). წაკითხვა თუ ვერ მოხერხდა — ყველაფერი ძველებურადაა. */
+function drvLocked_(l){ return !!(l && l.driver_lock_sd!=null && l.driver_lock_sd!=='' && l.driver_id_sd!=null && String(l.driver_lock_sd)===String(l.driver_id_sd)); }
+function drvLockRows_(co){
+  var read=(async function(){
+    try{
+      if(!co) return null;
+      var rows=await selAll_(function(){ return sb.from('loads_driver_lock').select('order_number,driver_id_sd').eq('company_id', co); },'order_number');
+      var m={}, n=0; (rows||[]).forEach(function(k){ if(k && k.order_number!=null && k.driver_id_sd!=null){ m[k.order_number]=String(k.driver_id_sd); n++; } });
+      return n?m:null;
+    }catch(e){ try{ console.warn('driver lock read', e&&e.message); }catch(_){} return null; }
+  })();
+  var late=new Promise(function(res){ setTimeout(function(){ res('__late__'); }, 6000); });
+  return Promise.race([read, late]).then(function(v){ if(v==='__late__'){ try{ console.warn('driver lock read: no answer in 6 s'); }catch(_){} return null; } return v; });
+}
+async function drvLockApply_(rows, lkp){
+  try{ var m=await Promise.race([lkp, new Promise(function(res){ setTimeout(function(){ res('__grace__'); }, 1500); })]); if(m==='__grace__'){ try{ console.warn('driver lock read: not ready 1.5 s after the loads'); }catch(_){} m=null; } if(m && rows) rows.forEach(function(l){ if(l && Object.prototype.hasOwnProperty.call(m, l.order_number)) l.driver_lock_sd=m[l.order_number]; }); }catch(e){}
+  return rows;
+}
 function normalizeDriverNames_(){
   var c={};
   (LIVE||[]).forEach(function(l){
@@ -3488,7 +3508,7 @@ function normalizeDriverNames_(){
   var fixed=0;
   (LIVE||[]).forEach(function(l){
     var k=l.driver_id_sd?String(l.driver_id_sd):'';
-    if(k && best[k] && l.driver_name!==best[k]){ l.driver_name=best[k]; fixed++; }
+    if(k && best[k] && !drvLocked_(l) && l.driver_name!==best[k]){ l.driver_name=best[k]; fixed++; }
   });
   if(fixed) console.log('driver_name გასწორდა SD ID-ით:', fixed);
 }
@@ -3761,7 +3781,9 @@ function boardDrivers_(){
     if(!r.driver_id_sd) return;
     var k=r.driver_id_sd;
     if(!byDrv[k]) byDrv[k]={id:k,name:r.driver_name||('SD '+k),disp:r.dispatcher_name||'—',loads:[]};
-    if(r.driver_name) byDrv[k].name=r.driver_name;
+    /* DOS-REASSIGN-20261130: ამ SD ID-ზე ჩაკეტილი ტვირთი არქმევს ბარათს სახელს (მიბმის სახელი, მიბმამდე „SD ID“); სხვა ტვირთის სახელი მას ვერ ცვლის */
+    if(drvLocked_(r)){ byDrv[k].name=r.driver_name||('SD '+k); byDrv[k].lk=true; }
+    else if(r.driver_name && !byDrv[k].lk) byDrv[k].name=r.driver_name;
     if(r.dispatcher_name) byDrv[k].disp=r.dispatcher_name;
     byDrv[k].loads.push(r);
   });
@@ -12761,7 +12783,7 @@ function uPrepLoads(rows, onKey, dupScore, dupSame) {
   var c = {}, best = {};
   rows.forEach(function (l) { if (!l.driver_id_sd || !l.driver_name) return; var k = String(l.driver_id_sd); if (!c[k]) c[k] = {}; c[k][l.driver_name] = (c[k][l.driver_name] || 0) + 1; });
   Object.keys(c).forEach(function (k) { var bn = -1, nm = null; Object.keys(c[k]).forEach(function (n) { if (c[k][n] > bn) { bn = c[k][n]; nm = n; } }); if (nm) best[k] = nm; });
-  rows.forEach(function (l) { var k = l.driver_id_sd ? String(l.driver_id_sd) : ''; if (k && best[k] && l.driver_name !== best[k]) l.driver_name = best[k]; });
+  rows.forEach(function (l) { var k = l.driver_id_sd ? String(l.driver_id_sd) : ''; if (k && best[k] && !(typeof drvLocked_ === 'function' && drvLocked_(l)) && l.driver_name !== best[k]) l.driver_name = best[k]; });   /* DOS-REASSIGN-20261130: a load locked to its SD driver id is never renamed here (it still counts) */
   var g = {}, drop = {};
   rows.forEach(function (l) { var k = onKey(l.order_number); if (!k) return; (g[k] = g[k] || []).push(l); });
   Object.keys(g).forEach(function (k) {
@@ -12917,14 +12939,14 @@ function uTouch() { U.mut++; U._mem = null; }
    for every row a request has to look at (measured 2026-10-07: 0.65 ms a row); an OFFSET page over all companies looked at
    every row again for every page (six pages of 3-4 s). Read like this, each row is looked at once. */
 async function uLoadsOf(co) {
-  var out = [], last = null;
+  var out = [], last = null, lkp = (typeof drvLockRows_ === 'function') ? drvLockRows_(co) : null;   /* DOS-REASSIGN-20261130: read beside the loads */
   for (var i = 0; i < 400; i++) {
     var q = sb.from('loads').select(U_COLS).eq('company_id', co).is('deleted_at', null);
     if (last != null) q = q.gt('order_number', last);
     var r = await q.order('order_number', { ascending: true }).limit(1000);
     if (r.error) { var pe = new Error('partial_read loads: ' + (r.error.message || r.error.code || 'error')); pe.partial = true; pe.cause = r.error; throw pe; }
     var rows = r.data || []; out = out.concat(rows);
-    if (rows.length < 1000) return out;
+    if (rows.length < 1000) return lkp ? drvLockApply_(out, lkp) : out;   /* DOS-REASSIGN-20261130 */
     last = rows[rows.length - 1].order_number;
   }
   var le = new Error('partial_read loads: row limit'); le.partial = true; throw le;
