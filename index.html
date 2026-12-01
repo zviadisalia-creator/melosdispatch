@@ -1104,7 +1104,7 @@ function actReapply_(m, seq, co){
 }
 var CRIT_BASE=['drivers','roster','flags','settings'];   /* P0-R3: settings decide the work day */
 var CRIT_CYCLE=['assign','plan','waivers','actions','doc_hist','loads'];   /* commit order: loads last (normalises with fresh roster) */
-var LOAD_COLS_='order_number,status,price,gross,broker_fee,vehicle_count,driver_id_sd,driver_name,dispatcher_name,pickup_location,delivery_location,pickup_phone,delivery_phone,vehicle,miles,pickup_week,pickup_scheduled,pickup_completed,delivery_scheduled,delivery_completed,payment_terms,payment_method,invoice_sent_at,paid_at,bol,customer,is_inoperable,pu_venue,del_venue,pu_contact,del_contact,vin,booking_dispatcher,first_seen';
+var LOAD_COLS_='order_number,status,price,gross,broker_fee,vehicle_count,driver_id_sd,driver_name,dispatcher_name,pickup_location,delivery_location,pickup_phone,delivery_phone,vehicle,miles,pickup_week,pickup_scheduled,pickup_completed,delivery_scheduled,delivery_completed,payment_terms,payment_method,invoice_sent_at,paid_at,bol,customer,is_inoperable,pu_venue,del_venue,pu_contact,del_contact,vin,booking_dispatcher,first_seen,sd_number:raw->>sd_number';   /* DOS-TRIPMIX-20261130 r5: sd_number = SD-ის ამჟამინდელი ნომერი (raw.sd_number); null, თუ არ არის */
 /* QRD-DIANA-003: delivered before the app first saw the load (e.g. QRD before 29 Sept) - the app has no record of whether its
    invoice/BOL was sent then. A label only: the gate, the SD evidence and every action are unchanged. */
 function histDoc_(l){ var d=l&&Date.parse(String(l.delivery_completed||'').replace(' ','T')), f=l&&Date.parse(String(l.first_seen||'').replace(' ','T')); return !!(d && f && d < f); }
@@ -2227,8 +2227,54 @@ async function tgtWrite_(co, name, id, was, val){
   if(!row){ var e=new Error(TGT_STALE_KA); e.tgtStale=true; throw e; }
   return row;
 }
+/* DOS-STDSIZE-20261201 s2 (B) · დახურული ცვლა (მფლობელი 2026-12-01): დახურული ცვლისთვის ჩანს დახურვისას შენახული შედეგი; მისაბმელის ზომის
+   გვიანდელი ცვლილება ღია ცვლაზე მაშინვე მოქმედებს და უკვე დახურულ ცვლას „ვერ ავსებს“-ად არ აქცევს.
+   წყარო: shift_close-ის ის ჩანაწერი, რომელსაც გვერდი ისედაც კითხულობს (loadClose -> SCLOSE; ახალი მოთხოვნა არ ემატება): სერვერის შედეგი
+   SCLOSE.gates.server.gates.standard.detail[] = {driver, cap, n, gross, cars, tgt, ok, met, waived, transit}.
+   stdSaved_(სახელი) — ამ მძღოლის შენახული სტრიქონი, მხოლოდ მაშინ, როცა ნაჩვენები დღე ამ დისპეჩერისთვის (და ამ კომპანიაში) დახურულია;
+   სხვა შემთხვევაში null — ღია ცვლა და მძღოლი, რომელიც შენახულ შედეგში არ არის, ითვლება როგორც s1-ში (დღევანდელი შენახული ზომით).
+   stdSavedView_ — იმავე ფორმის პასუხი, რასაც driverStd_ აბრუნებს, ოღონდ შენახული რიცხვებით: ზომა, ვერდიქტი (შესრულდა / ახსნა
+   დადასტურდა / გზაშია), თანხა, მანქანები, იმდროინდელი დღიური გეგმა. ტექსტი შენახული რიცხვებიდან იწყობა (მილები შენახული არ არის). */
+function stdSaved_(name){
+  try{
+    var c=(typeof SCLOSE!=='undefined') ? SCLOSE : null;
+    if(!c || !c.gates || c.work_day!==ymd_(nextWorkDay_()) || c.dispatcher_name!==MYD() || (c.company_id && c.company_id!==COID())) return null;
+    var s=c.gates.server, g=s && s.gates && s.gates.standard, d=g && g.detail;
+    if(!Array.isArray(d)) return null;
+    for(var i=0;i<d.length;i++){ if(d[i] && d[i].driver===name) return d[i]; }
+  }catch(e){}
+  return null;
+}
+function stdSavedView_(s){
+  var cap=Number(s.cap)||1, n=Number(s.n)||0, cars=Number(s.cars)||0, gross=Number(s.gross)||0;
+  var tgt=(s.tgt==null) ? null : Number(s.tgt);
+  var waived=(s.waived===true);
+  var met=(s.met!=null) ? (s.met===true) : (s.ok===true && !waived);
+  var ok=(s.ok!=null) ? (s.ok===true) : (met||waived);
+  var near=(tgt!=null && tgt>0 && gross>=tgt*sett_('std_yellow_at',0.6));
+  var tg=(tgt!=null) ? money(tgt) : null, reason;
+  if(!met && waived) reason='ახსნა დადასტურებულია';
+  else if(!n) reason=met ? 'გზაშია' : ('ტვირთი არ არის აღებული'+(tg?(' · დღიური გეგმა '+tg):''));
+  else if(cap>=2) reason=(cars>=cap) ? ('მარშრუტი სრულია — '+cars+'/'+cap+' მანქანა · '+money(gross))
+    : met ? (cars+'/'+cap+' მანქანა, მაგრამ დღიურ გეგმას ავსებს — '+money(gross)+(tg?(' ≥ '+tg):''))
+          : ('მარშრუტი არასრულია — '+cars+'/'+cap+' მანქანა · '+money(gross)+(tg?(' / '+tg):''));
+  else reason=met ? (n+' ტვირთი აღებულია · '+money(gross)) : ('ერთი ტვირთი · '+money(gross)+(tg?(' / '+tg):''));
+  return {ok:ok, lvl:(ok?'g':(near?'y':'r')), cap:cap, tgt:tgt, gross:gross, cars:cars, transit:(!n && met), reason:reason, saved:true};
+}
+/* DOS-STDSIZE-20261201 s1 · მისაბმელის ზომა დღიური სტანდარტისთვის (მფლობელი 2026-12-01): მენეჯმენტის შენახული ზომა (drivers.cap) მაშინვე მოქმედებს,
+   ღია ცვლაზეც, და დისპეჩერი იმავე ზომას იყენებს, რასაც მენეჯმენტი — მაშინაც, როცა მძღოლი მის სიაში (drivers) არ არის.
+   წყარო: ჯერ ამ ანგარიშის საკუთარი drivers ჩანაწერი, თუ მასში ზომა წერია; თუ არა — კომპანიის ცნობარი, რომელსაც ყველა ანგარიში ისედაც კითხულობს
+   (driver_directory -> DIRBY[სახელი].cap); თუ არსად წერია — როგორც აქამდე: ითვლება 1 და ასეც იწერება. აბრუნებს ჩანაწერს, რომლის cap გამოიყენება.
+   მხოლოდ ზომა: კვირის სამიზნე, ხილვადობა, მინიჭება, ჩაწერა და მოთხოვნები უცვლელია. */
+function capReg_(name){
+  var sv=stdSaved_(name); if(sv) return {cap:(Number(sv.cap)||1), saved:true};   /* DOS-STDSIZE-20261201 s2 (B): დახურულ დღეზე — დახურვისას შენახული ზომა */
+  var r=DRIVERS_BY_NAME[name]; if(capKnown_(r)) return r;
+  var d=(typeof DIRBY!=='undefined' && DIRBY) ? DIRBY[name] : null;
+  return capKnown_(d) ? d : (r||{});
+}
 function driverStd_(name, day){
-  var reg=DRIVERS_BY_NAME[name]||{};
+  var sv=stdSaved_(name); if(sv) return stdSavedView_(sv);   /* DOS-STDSIZE-20261201 s2 (B): დახურულ დღეზე — დახურვისას შენახული შედეგი */
+  var reg=capReg_(name);   /* DOS-STDSIZE-20261201 s1 */
   var cap=Number(reg.cap)||1;
   var tgt=dayTarget_(name);
   var n=day.length;
@@ -2465,7 +2511,7 @@ function rBoard(){
       "<div class='st'><button class='fixbtn' onclick=\"offEnd('"+o.id+"')\">დაბრუნება</button></div></div>";
   }).join('');
   var cards=list.map(function(d){
-    var reg=DRIVERS_BY_NAME[d.name]||{};
+    var reg=capReg_(d.name);   /* DOS-STDSIZE-20261201 s1 */
     var cap=Number(reg.cap)||1;
     var PO=planOrders_(tday);
     var day=d.loads.filter(function(l){ return PO[l.order_number]; });
@@ -2481,7 +2527,7 @@ function rBoard(){
       var dd=delDay_(l);
       var man=dd?(" · ჩაბარება "+gd(dd)):"";
       var off=sdDayWarn_(l,tday);
-      return "<span class='load'><span class='oid'>"+esc(l.order_number)+"</span>"+sdMissChip_(l)+" <b>"+esc(locShort(l.pickup_location))+"</b> → "+esc(locShort(l.delivery_location))+" · "+money(grossOf_(l))+(cars_(l)>1?(' · '+cars_(l)+' მანქ.'):'')+pm+man+off+
+      return "<span class='load'><span class='oid'>"+esc(l.order_number)+"</span>"+sdNumHint_(l)+sdMissChip_(l)+" <b>"+esc(locShort(l.pickup_location))+"</b> → "+esc(locShort(l.delivery_location))+" · "+money(grossOf_(l))+(cars_(l)>1?(' · '+cars_(l)+' მანქ.'):'')+pm+man+off+
         " <a href='#' title='ხვალინდელი დღიდან მოხსნა' style='color:var(--muted);text-decoration:none;font-weight:700' onclick=\"planDrop('"+encodeURIComponent(l.order_number)+"');return false\">×</a></span>";
     }).join('');
     var restBtn="<button class='fixbtn' onclick=\"offSet('"+encodeURIComponent(d.name)+"')\">მძღოლი ისვენებს</button>";
@@ -2603,7 +2649,7 @@ function rBoard(){
   }));
   /* თითო მძღოლზე — რამდენი ტვირთი სჭირდება (ტევადობა) და რამდენი აქვს */
   var stdSlots=(stdAllOff?"<div class='muted' style='padding:4px 15px 8px 49px;font-size:12px;color:var(--good)'>ყველა მძღოლი ისვენებს — ამ დღეს ტვირთის სტანდარტი არ მოეთხოვება. დანარჩენი gate-ები (ზარები, ინვოისი/BOL, ჩეკი) ჩვეულებრივ მოწმდება.</div>":'')+list.map(function(d){
-    var reg=DRIVERS_BY_NAME[d.name]||{}, cap=Number(reg.cap)||1;
+    var reg=capReg_(d.name), cap=Number(reg.cap)||1;   /* DOS-STDSIZE-20261201 s1 */
     var dl=plDrv_(d.name);
     var st=driverStd_(d.name, dl);
     var okd=st.ok||waivOk_('standard',d.name,tday);
@@ -3818,7 +3864,7 @@ function rBoardLive(){
   B.loaded.sort(srt); B.next.sort(srt); B.idle.sort(srt);
   function card(d){
     var detail='';
-    var onc=function(l){ return `<span class='oid'>${esc(l.order_number)}</span>${sdxChip_(l, isMgmtView())} `; };
+    var onc=function(l){ return `<span class='oid'>${esc(l.order_number)}</span>${sdNumHint_(l)}${sdxChip_(l, isMgmtView())} `; };
     if(d.bucket==='loaded'){ var l=d.active[0]; detail=`<span class='load'>${onc(l)}<b>${esc(locShort(l.pickup_location))}</b> → ${esc(locShort(l.delivery_location))} · ${money(l.gross!=null?l.gross:l.price)}${l.vehicle_count>1?` · ${l.vehicle_count} მანქ.`:''}</span>`; }
     else if(d.bucket==='next'){ var n=d.active[0]; detail=`<span class='load'>${onc(n)}შემდეგი: <b>${esc(locShort(n.pickup_location))}</b> → ${esc(locShort(n.delivery_location))} · ${money(n.gross!=null?n.gross:n.price)}${n.vehicle_count>1?` · ${n.vehicle_count} მანქ.`:''}</span>`; }
     else { var del=d.loads.filter(function(l){ return l.status==='delivered'; }).length; detail=`<span class='load' style='color:var(--muted)'>აქტიური ტვირთი არ აქვს · ბოლო ტვირთი ${gd(d.last)} · სულ ${del} ჩაბარებული</span>`; }
@@ -5306,12 +5352,64 @@ async function sdFindMissingOrder(enc,button){
     }
     await refreshLive_(true);
     if(!sameScope()) return;
-    var visible=(LIVE||[]).some(function(l){return String(l.order_number)===number;});
-    toast(visible?'ტვირთი ნაპოვნია — შედეგების სიაშია ✓':'ჩანაწერი ბაზაშია, მაგრამ ამ ხედში ჯერ არ ჩანს. შეატყობინე მენეჯმენტს.');
+    /* DOS-TRIPMIX-20261130 r5: რეისი შეიძლება სხვა გასაღებით ინახებოდეს (SD-ში ნომერი შეეცვალა, ან იმავე ნომრის მეორე რეისია). სერვერმა შეიძლება
+       ეს გასაღები თავად დაასახელოს (answer.row_order_number); თუ არა — სტრიქონს SD-ის ამჟამინდელი ნომრით ვეძებთ. answer.order ისევ აკრეფილი ნომერია. */
+    var rowKey=(typeof answer.row_order_number==='string' && answer.row_order_number) ? answer.row_order_number : null;
+    var found=(LIVE||[]).filter(function(l){ return rowKey!=null ? String(l.order_number)===rowKey : (String(l.order_number)===number || sdNumBase_(l)===number); });
+    var others=found.filter(function(l){ return String(l.order_number)!==number; }), open=found.filter(function(l){ return l.status!=='delivered'; });
+    if(others.length && open.length){
+      var ql=String(PQ||'').trim().toLowerCase();
+      var listed=ql.length>=2 && open.some(function(l){ return String(l.order_number).toLowerCase().indexOf(ql)>=0 || sdNumRaw_(l).toLowerCase().indexOf(ql)>=0; });
+      if(!listed){ var box=document.getElementById('addQ'); if(box) box.value=open[0].order_number; setPQ(open[0].order_number); }   /* the list then shows that row */
+    }
+    var keys=found.map(function(l){ return String(l.order_number); }).slice(0,4).join(', ');
+    toast(!found.length ? 'ჩანაწერი ბაზაშია, მაგრამ ამ ხედში ჯერ არ ჩანს. შეატყობინე მენეჯმენტს.'
+      : !others.length ? 'ტვირთი ნაპოვნია — შედეგების სიაშია ✓'
+      : others.length===found.length ? 'ტვირთი ნაპოვნია — აპში ის ამ ნომრით ჩანს: '+keys+(open.length?'':' (ჩაბარებულია)')+' ✓'
+      : 'ამ ნომერს რამდენიმე ტვირთი ემთხვევა: '+keys+' — ნახე შედეგების სია ✓');
   } catch(e){if(sameScope()) toast(e&&e.message==='no_session'?'შედი ანგარიშში ხელახლა.':'შემოწმება ვერ დასრულდა. შედეგი არ დადასტურებულა; მოგვიანებით გადაამოწმე.');}
   finally{clearTimeout(timer);delete SD_MISSING_BUSY[busyKey];button.disabled=false;button.textContent=label;}
 }
 
+/* DOS-TRIPMIX-20261130 r5 · SD-ის ამჟამინდელი ნომერი. ტვირთის გასაღები (order_number) უცვლელია და ყველგან ის არის იდენტობა; SD-ში რეისს
+   ნომერი რომ შეეცვლება, სტრიქონი ძველ გასაღებს ინარჩუნებს და SD-ის ახალი ნომერი raw.sd_number-შია (წაკითხვაში: sd_number). იმავე ნომრის მეორე
+   რეისის გასაღებია „<ნომერი> #SD<რეისის ID>“. sd_number თუ არ არის (სერვერის ცვლილებამდე) — ქვემოთ ყველაფერი უმოქმედოა. */
+function sdNumRaw_(l){ return (l && l.sd_number!=null) ? String(l.sd_number).trim() : ''; }
+/* the plain SD number of a row: SD's current number when the row carries it, else the key without a trip mark */
+function sdNumBase_(l){ var s=sdNumRaw_(l); if(s) return s; var k=String((l&&l.order_number)||''), m=/^(.+) #SD[0-9]+$/.exec(k); return m?m[1]:k; }
+/* the number to show beside the key: only when it is not already readable in the key (renumbered trip) */
+function sdNum_(l){
+  var s=sdNumRaw_(l), k=String((l&&l.order_number)||'');
+  if(!s || s===k) return '';
+  if(k.indexOf(s+' #SD')===0 && /^[0-9]+$/.test(k.slice(s.length+4))) return '';
+  return s;
+}
+function sdNumHint_(l){ var s=sdNum_(l); return s ? " <span class='sdnum' data-sd-num='1' title='ამ ტვირთის ამჟამინდელი ნომერი Super Dispatch-ში' style='font-weight:600;font-size:11px;color:var(--muted);white-space:nowrap'>SD: "+esc(s)+"</span>" : ''; }
+var SDNUM_ST={ 'new':'ახალი', picked_up:'აღებულია', delivered:'ჩაბარებულია' };
+/* rows of the open list that share one SD number with a row found by the typed text: every listed one gets its status beside the key,
+   and a delivered one (never offered for adding - unchanged rule) is named in a note, so one number never shows one load silently */
+function sdNumAmb_(q, hits){
+  var none={ note:'', tag:function(){ return ''; } };
+  try{
+    var low=function(v){ return String(v==null?'':v).toLowerCase(); }, grp={};
+    (LIVE||[]).forEach(function(l){
+      if(!l || !(low(l.order_number).indexOf(q)>=0 || low(sdNumRaw_(l)).indexOf(q)>=0)) return;
+      var b=low(sdNumBase_(l)); if(!b) return; (grp[b]=grp[b]||[]).push(l);
+    });
+    var amb=[], done=[];
+    Object.keys(grp).forEach(function(b){
+      var g=grp[b]; if(g.length<2 || !g.some(function(l){ return hits.indexOf(l)>=0; })) return;
+      g.forEach(function(l){ if(hits.indexOf(l)>=0) amb.push(l); else if(l.status==='delivered') done.push(l); });
+    });
+    if(!amb.length) return none;
+    var st=function(l){ return SDNUM_ST[l.status]||String(l.status||'—'); };
+    var note="<div class='muted wrapcell' data-sd-amb-note='1' style='font-size:12px;margin-top:8px;line-height:1.6'><b style='color:var(--crit)'>⚠ ერთ ნომერს რამდენიმე ტვირთი ემთხვევა</b> — გაარჩიე მძღოლით, სტატუსით და აღების თარიღით."+
+      done.slice(0,6).map(function(l){
+        return "<div data-sd-amb-done='1'>ამავე ნომრით ჩაბარებული ტვირთი (დღის გეგმაში აღარ ემატება): <b>"+esc(l.order_number)+"</b>"+sdNumHint_(l)+" · "+esc(drvName_(l)||'მძღოლი არ არის')+" · "+esc(st(l))+" · აღება "+esc(gd(puDay_(l)))+" · ჩაბარება "+esc(gd(delDay_(l)))+"</div>";
+      }).join('')+"</div>";
+    return { note:note, tag:function(l){ return amb.indexOf(l)>=0 ? " <span class='chip' data-sd-amb='1' style='padding:0 6px;font-size:10px'>"+esc(st(l))+"</span>" : ''; } };
+  }catch(e){ return none; }
+}
 function addRes_(day){
   var q=String(PQ||'').trim().toLowerCase();
   if(q.length<2) return "<div class='muted' style='font-size:12px;margin-top:8px'>ჩაწერე მინიმუმ 2 სიმბოლო — Order ID, ბროკერი ან მძღოლი</div>";
@@ -5320,11 +5418,13 @@ function addRes_(day){
     /* NIKA-LOAD-001: planned loads remain findable; only their Add action disappears. */
     if(l.status==='delivered') return false;
     return String(l.order_number||'').toLowerCase().indexOf(q)>=0
+        || sdNumRaw_(l).toLowerCase().indexOf(q)>=0   /* DOS-TRIPMIX-20261130 r5 */
         || String(l.customer||'').toLowerCase().indexOf(q)>=0
         || String(drvName_(l)||'').toLowerCase().indexOf(q)>=0;
   }).sort(function(a,b){ return Number(!!inPlan[a.order_number])-Number(!!inPlan[b.order_number]); }).slice(0,12);
+  var amb=sdNumAmb_(q, hits);   /* DOS-TRIPMIX-20261130 r5 */
   var rows=hits.map(function(l){
-    return "<tr><td><b>"+esc(l.order_number)+"</b>"+inopChip_(l)+"</td><td>"+esc(l.customer||'—')+"</td>"+
+    return "<tr><td><b>"+esc(l.order_number)+"</b>"+sdNumHint_(l)+inopChip_(l)+amb.tag(l)+"</td><td>"+esc(l.customer||'—')+"</td>"+
       "<td>"+(drvName_(l)?(esc(drvName_(l))+sdMissChip_(l)):"<span style='color:var(--crit)'>მძღოლი არ არის</span>")+"</td>"+
       "<td>"+esc(locShort(l.pickup_location))+" → "+esc(locShort(l.delivery_location))+"</td>"+
       "<td class='num'>"+money(grossOf_(l))+"</td>"+
@@ -5333,7 +5433,7 @@ function addRes_(day){
         ? "<span class='tick' data-in-plan='true'>✓ უკვე დღის გეგმაშია</span>"
         : "<button class='fixbtn' onclick=\"planAskAdd('"+encodeURIComponent(l.order_number)+"')\">დამატება</button>")+"</td></tr>";
   }).join('');
-  return sdMissingSearchButton_()+"<div class='tablewrap' style='margin-top:10px'><table style='min-width:960px'><thead><tr><th>Order ID</th><th>ბროკერი</th><th>მძღოლი</th><th>მარშრუტი</th><th class='num'>გროსი</th><th>აღება (SD)</th><th>ჩაბარება</th><th></th></tr></thead><tbody>"+
+  return sdMissingSearchButton_()+amb.note+"<div class='tablewrap' style='margin-top:10px'><table style='min-width:960px'><thead><tr><th>Order ID</th><th>ბროკერი</th><th>მძღოლი</th><th>მარშრუტი</th><th class='num'>გროსი</th><th>აღება (SD)</th><th>ჩაბარება</th><th></th></tr></thead><tbody>"+
     (rows||"<tr><td colspan='8' class='muted wrapcell'>ტვირთი ჩვენს აპში ჯერ ვერ მოიძებნა. თუ Super Dispatch-ში ახლახან დაემატა, შესაძლოა ჯერ სინქრონიზაციას ელოდებოდეს.</td></tr>")+"</tbody></table></div>";
 }
 function addBox_(day, boardList){
@@ -5345,7 +5445,7 @@ function addBox_(day, boardList){
   var rest=P.filter(function(l){ return !drvName_(l) || !shown[drvName_(l)]; });
   var selHtml=rest.map(function(l){
     var mi=Number(l.miles)||0;
-    return "<tr><td><b>"+esc(l.order_number)+"</b>"+inopChip_(l)+"</td>"+
+    return "<tr><td><b>"+esc(l.order_number)+"</b>"+sdNumHint_(l)+inopChip_(l)+"</td>"+
       "<td>"+(drvName_(l)?(esc(drvName_(l))+sdMissChip_(l)):"<span style='color:var(--crit)'>მძღოლი არ არის</span>")+"</td>"+
       "<td>"+esc(l.customer||'—')+"</td>"+
       "<td>"+esc(locShort(l.pickup_location))+" → "+esc(locShort(l.delivery_location))+"</td>"+
@@ -10126,7 +10226,7 @@ function scpSdChanged_() {
   try { if (!scPilotOn_()) return false; var m = scpSdMap_(); return (m ? JSON.stringify(m) : null) !== SCP_SDL; } catch (e) { return false; }
 }
 function scpDriver_(d, M, SDL) {
-  var tday = M.tday, reg = DRIVERS_BY_NAME[d.name] || {}, cap = Number(reg.cap) || 1;
+  var tday = M.tday, reg = capReg_(d.name), cap = Number(reg.cap) || 1;   /* DOS-STDSIZE-20261201 s1 */
   var dl = M.plDrv_(d.name), st = driverStd_(d.name, dl), tgt = st.tgt;
   var okW = waivOk_('standard', d.name, tday), ok = st.ok || okW;
   var cov = coverOf_(d.name, tday);
@@ -10139,7 +10239,7 @@ function scpDriver_(d, M, SDL) {
     var canDrop = !closed || (frozen && frozen.indexOf(on) < 0);
     return "<div class='scp-load" + (open ? ' open' : '') + "' data-order='" + scpAttr_(on) + "'>" +
       "<div class='scp-lsum' role='button' tabindex='0' aria-expanded='" + open + "' aria-label='Order ID " + scpAttr_(on) + " — ტვირთის დეტალები' onclick=\"scpLoadToggle(event,'" + e + "')\" onkeydown=\"scpLoadKey(event,'" + e + "')\">" +
-        "<div class='scp-order'><span class='scp-carbox'>" + scpIc_('car') + "</span><span>Order ID</span><strong>" + esc(on) + "</strong>" + sdMissChip_(l) + inopChip_(l) + "</div>" +
+        "<div class='scp-order'><span class='scp-carbox'>" + scpIc_('car') + "</span><span>Order ID</span><strong>" + esc(on) + "</strong>" + sdNumHint_(l) + sdMissChip_(l) + inopChip_(l) + "</div>" +
         "<div class='scp-lmain'><div class='scp-path'>" +
           "<div class='scp-stop scp-pu'><span class='scp-mk' title='ფიქაფი'>" + scpIc_('dot') + "</span><span>" + esc(locShort(l.pickup_location)) + "</span></div>" +
           "<div class='scp-stop'><span class='scp-mk' title='დელივერი'>" + scpIc_('pin') + "</span><span>" + esc(locShort(l.delivery_location)) + "</span></div>" +
@@ -10206,7 +10306,7 @@ function scpGates_(M) {
   var bad = M.list.filter(function (d) { var dl = M.plDrv_(d.name); return !(driverStd_(d.name, dl).ok || waivOk_('standard', d.name, tday)); });
   var sRows = bad.map(function (d) {
     var dl = M.plDrv_(d.name), st = driverStd_(d.name, dl), reason = (dl.length || st.transit) ? st.reason : 'ტვირთი არ არის აღებული';
-    var chip = (st.lvl === 'g' || st.tgt == null) ? '' : waivChip_('standard', d.name, d.name + ' — ' + reason, tday);
+    var chip = (st.lvl === 'g') ? '' : waivChip_('standard', d.name, d.name + ' — ' + reason, tday);   /* DOS-STDSIZE-20261201 s2 (A): also without a weekly target on the page */
     return scpRow_(d.name, esc(reason), chip);
   });
   var sReason = M.stdAllOff ? 'ყველა მძღოლი ისვენებს — ამ დღეს სტანდარტი არ მოეთხოვება'
@@ -14832,7 +14932,10 @@ function regManual(co) { var k = uCoCode(co); return k === 'NOVA' || k === 'QRD'
 function regOrdersHtml(x) {
   if (!regManual(x.company_id) || !(x.orders || []).length) return '';
   return '<small class="u-regorders">Order ID (SD): ' + x.orders.map(function (o) {
-    return '<span class="u-regord" style="user-select:all;font-family:ui-monospace,Consolas,monospace;font-weight:700">' + h(o) + '</span> <button type="button" class="u-btn u-link" data-u-reg-copy="' + h(o) + '" title="Order ID-ის კოპირება — SD-ში საძებნელად">კოპირება</button>';
+    /* DOS-TRIPMIX-20261130 r5: o = the row key. SD's own number of that row (when the store has it and it differs) is shown and is what the button copies */
+    var B = U.by && U.by[x.company_id], l = (B && B.load) ? B.load[o] : null, sdn = (l && typeof sdNumBase_ === 'function' && sdNumRaw_(l)) ? sdNumBase_(l) : '';
+    if (sdn === String(o)) sdn = '';
+    return '<span class="u-regord" style="user-select:all;font-family:ui-monospace,Consolas,monospace;font-weight:700">' + h(o) + '</span>' + (sdn && sdNum_(l) ? ' <small class="u-regsd" data-sd-num="1" title="ამ ტვირთის ამჟამინდელი ნომერი Super Dispatch-ში">SD: <b style="user-select:all">' + h(sdn) + '</b></small>' : '') + ' <button type="button" class="u-btn u-link" data-u-reg-copy="' + h(sdn || o) + '" title="' + (sdn ? 'SD-ის ნომრის კოპირება — SD-ში საძებნელად' : 'Order ID-ის კოპირება — SD-ში საძებნელად') + '">კოპირება</button>';
   }).join(' · ') + (x.load_n > x.orders.length ? ' · და კიდევ ' + (x.load_n - x.orders.length) : '') + '</small>';
 }
 function regCopy(text) {
