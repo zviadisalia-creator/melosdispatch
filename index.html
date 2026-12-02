@@ -1131,7 +1131,7 @@ function critFetch_(name, co){
   if(!co) return Promise.reject(new Error('no_company'));
   switch(name){
     case 'doc_hist': return selAll_(function(){ return sb.from('doc_hist_exemption').select('company_id,order_number,scope,revoked_at').eq('company_id',co).eq('scope','invoice_bol').is('revoked_at',null); },'order_number');
-    case 'loads':   return (function(lkp){ return selAll_(function(){ return sb.from('loads').select(LOAD_COLS_).eq('company_id', co).is('deleted_at', null); },'order_number').then(function(rows){ return drvLockApply_(rows, lkp); }); })(drvLockRows_(co));   /* DOS-REASSIGN-20261130 */
+    case 'loads':   return (function(lkp, uap){ return selAll_(function(){ return sb.from('loads').select(LOAD_COLS_).eq('company_id', co).is('deleted_at', null); },'order_number').then(function(rows){ return Promise.all([drvLockApply_(rows, lkp), unasgApply_(rows, uap, co)]).then(function(){ return rows; }); }); })(drvLockRows_(co), unasgRows_(co));   /* DOS-REASSIGN-20261130 · DOS-UNASSIGNED-20261202 u1 */
     case 'actions': return selAll_(function(){ return sb.from('load_actions').select('*').eq('company_id', co); },'order_number');
     case 'plan':    return selAll_(function(){ return sb.from('day_plan').select('*').eq('company_id', co).gte('work_day', addDays_(ymd_(new Date()),-21)); },'id');
     case 'waivers': return selAll_(function(){ return sb.from('load_waivers').select('*').eq('company_id', co).gte('work_day', addDays_(ymd_(new Date()),-21)); },'id');
@@ -2478,6 +2478,7 @@ function rBoard(){
   var cutD=addDays_(workToday_(),-30);
   var byName={};
   L.forEach(function(r){
+    if(r.unassigned_drv) return;                   /* DOS-UNASSIGNED-20261202 u2: მიუნიჭებელი მძღოლის ტვირთი (ჩაბარებულიც) ბარათს / სტანდარტის სტრიქონს არ ქმნის */
     var nm=drvName_(r)||(r.driver_id_sd?('SD '+r.driver_id_sd):'');
     if(!nm) return;
     if(!byName[nm]) byName[nm]={name:nm,loads:[],last:''};
@@ -3570,7 +3571,8 @@ function planDrv_(on){
       if(p.work_day===day && p.action==='add' && p.driver_name && (!me || p.dispatcher_name===me)) PDRVC[p.order_number]=p.driver_name;
     });
   }
-  return PDRVC[on]||'';
+  var pd=PDRVC[on]||'';
+  return (pd && unasgTyped_(on, pd)) ? '' : pd;   /* DOS-UNASSIGNED-20261202 u1 */
 }
 function drvName_(l){ return (l&&(l.driver_name||planDrv_(l.order_number)))||''; }
 /* მძღოლი აპში მიება, SD-ზე არა — ხვალინდელ ტვირთზე ეს ნორმაა (SD-ზე ადრეული
@@ -3596,8 +3598,50 @@ function myDrivers_(day){
 /* ატრიბუციის გარეშე ტვირთი ყველა დისპეტჩერს უჩანს (RLS) — Work Log-ში კი
    მხოლოდ ისინი უნდა შემოვიდეს, ვისიც მართლა არის: ან პირდაპირ მიწერია,
    ან მძღოლი ჩემია. მიუბმელი ტვირთი არავის Work Log-ში არ ჯდება. */
+/* DOS-UNASSIGNED-20261202 u1 / u2 · მძღოლს ვინ უძღვება, წყვეტს მენეჯმენტი (მფლობელი 2026-12-02). ხედი loads_unassigned = ტვირთები, რომელთა მძღოლს
+   მენეჯმენტის მინიჭებული დისპეჩერი არ ჰყავს (არც რეესტრში, არც მოქმედი დროებითი გადაბარებით; დაურეგისტრირებელი მძღოლიც მიუნიჭებელია;
+   მძღოლის გარეშე ტვირთი ხედში არასდროს არის). გვერდი ხედს ტვირთების წაკითხვის პარალელურად კითხულობს (გვერდებად, არა უმეტეს 6 წამისა; ტვირთების
+   მოსვლიდან 1.5 წამს ელოდება) და მის ტვირთებს ნიშნავს (unassigned_drv). წესი ეხება გეგმას და მძღოლის სტანდარტს: მონიშნული ღია (ჩაუბარებელი)
+   ტვირთი არცერთი დისპეჩერის საკუთარი სამუშაო არ არის — არც ტვირთზე შენახული დისპეჩერის სახელით, არც გეგმაში ხელით დამატებით, არც მძღოლით;
+   ჩაბარებული ტვირთი კი რჩება იმ დისპეჩერთან, ვისი სახელიც აწერია (ნამუშევარი, ინვოისი / ჩეკი) — ზუსტად ძველებურად. სანამ ხედი არ არსებობს,
+   ვერ იკითხება ან აგვიანებს — ყველაფერი ზუსტად ძველებურადაა (წესი გამორთულია), შეტყობინების გარეშე. ჩანაწერებს მხოლოდ სერვერი წყვეტს; აქ არაფერი იწერება. */
+var UNASG_ON={};
+var UNASG_KA='ამ მძღოლს დისპეჩერი მინიჭებული არ ჰყავს — ანიჭებს მენეჯმენტი';
+function unasgRows_(co){
+  var read=(async function(){
+    try{
+      if(!co) return null;
+      var rows=await selAll_(function(){ return sb.from('loads_unassigned').select('order_number,driver_id_sd,driver_name').eq('company_id', co); },'order_number');
+      var m={}; (rows||[]).forEach(function(k){ if(k && k.order_number!=null) m[k.order_number]=1; });
+      return m;
+    }catch(e){ return null; }
+  })();
+  var late=new Promise(function(res){ setTimeout(function(){ res(null); }, 6000); });
+  return Promise.race([read, late]);
+}
+async function unasgApply_(rows, p, co){
+  var ok=false;
+  try{ var m=await Promise.race([p, new Promise(function(res){ setTimeout(function(){ res('__grace__'); }, 1500); })]);
+    if(m && m!=='__grace__'){ ok=true; if(rows) rows.forEach(function(l){ if(l && Object.prototype.hasOwnProperty.call(m, l.order_number)) l.unassigned_drv=true; }); }
+  }catch(e){}
+  if(co) UNASG_ON[co]=ok;
+  return rows;
+}
+function unasgOn_(){ return UNASG_ON[COID()]===true; }
+/* u2: მონიშნული ტვირთი „ჩემი არ არის“ მხოლოდ მანამ, სანამ ჩაუბარებელია */
+function unasgOpen_(l){ return !!(l && l.unassigned_drv && !(l.delivery_completed || l.status==='delivered')); }
+/* გეგმის ჩანაწერი ტვირთზე, რომელსაც მძღოლი საერთოდ არ ჰყავს, ხოლო ხელით არჩეულ მძღოლს მენეჯმენტის მინიჭება არ აქვს — რეგისტრირებულია, მაგრამ არც
+   დისპეჩერი ჰყავს და არც მოქმედი დროებითი გადაბარება, ან (u2) რეესტრში საერთოდ არ არის: ასეთი ჩანაწერი იგნორირდება. მხოლოდ მაშინ, როცა წესი
+   ჩართულია და ამ კომპანიის როსტერი სრულად ჩაიტვირთა (იგივე შემოწმება, რაც „ყველა ისვენებს“ წესში); სხვა შემთხვევაში — ძველებურად. */
+function unasgTyped_(on, name){
+  if(!name || !unasgOn_()) return false;
+  var l=loadOf_(on); if(!l || l.driver_name || l.driver_id_sd) return false;
+  if(!(SYNC.have && SYNC.co===COID() && !SYNC.failAt)) return false;
+  return !dispOfDriver_(name, ymd_(nextWorkDay_()));
+}
 function mineWork_(l){
   if(!USER || isMgmtView()) return true;
+  if(unasgOpen_(l)) return false;                /* DOS-UNASSIGNED-20261202 u2: მიუნიჭებელი მძღოლის ღია ტვირთი არავისია; ჩაბარებული — ძველებურად */
   if(planDrv_(l.order_number)) return true;      /* ხელით ავირჩიე და მძღოლიც მე მივაბი */
   if(l.dispatcher_name) return l.dispatcher_name===MYD();
   return !!(l.driver_name && dispOfDriver_(l.driver_name)===MYD());
@@ -3842,6 +3886,10 @@ function boardDrivers_(){
       cut=dd.getFullYear()+'-'+p2(dd.getMonth()+1)+'-'+p2(dd.getDate()); } }
   var drivers=Object.keys(byDrv).map(function(k){ return byDrv[k]; }).filter(function(d){
     if(!driverActive_(d.name)) return false;
+    /* DOS-UNASSIGNED-20261202 u2: დისპეჩერს (მათ შორის „ნახვა როგორც“) არ უჩანს ბარათი, რომლის ყველა ღია (ჩაუბარებელი) და ამ დაფის 30-დღიან ფანჯარაში მოხვედრილი
+       ტვირთი მონიშნულია. უფრო ძველი ჩაბარებული ტვირთი ხედში (45 დღე) არასდროს არის, ამიტომ არ ითვლება. მენეჯმენტის დაფა უცვლელია. */
+    if(USER && !isMgmtView()){ var uw=d.loads.filter(function(l){ return !(l.delivery_completed || l.status==='delivered') || (cut && l.pickup_week && l.pickup_week>=cut); });
+      if(uw.length && uw.every(function(l){ return l.unassigned_drv; })) return false; }
     if(USER && !isMgmtView()){ var own=dispOfDriver_(d.name); if(own && own!==MYD()) return false; }
     d.last='';
     d.loads.forEach(function(l){ if(l.pickup_week && l.pickup_week>d.last) d.last=l.pickup_week; });
@@ -5265,8 +5313,10 @@ function planLoads_(day, disp){
   var out=[], seen={};
   (LIVE||[]).forEach(function(l){
     var on=l.order_number;
+    if(l.unassigned_drv) return;                   /* DOS-UNASSIGNED-20261202 u1 */
     if(seen[on] || removed[on]) return;
     var man=added[on];
+    if(man && unasgTyped_(on, man.driver_name)) man=null;   /* DOS-UNASSIGNED-20261202 u1 */
     var auto = !man && puDay_(l)===day && !!drvName_(l)
             && !l.pickup_completed && l.status!=='delivered' && !l.is_canceled
             && (l.dispatcher_name===d || dispOfDriver_(drvName_(l), day)===d);
@@ -5429,7 +5479,8 @@ function addRes_(day){
       "<td>"+esc(locShort(l.pickup_location))+" → "+esc(locShort(l.delivery_location))+"</td>"+
       "<td class='num'>"+money(grossOf_(l))+"</td>"+
       "<td>"+gd(puDay_(l))+"</td><td>"+gd(delDay_(l))+"</td>"+
-      "<td>"+(inPlan[l.order_number]
+      "<td>"+(l.unassigned_drv ? "<span class='muted' data-unassigned='true' style='font-size:12px;white-space:normal'>"+UNASG_KA+"</span>"   /* DOS-UNASSIGNED-20261202 u1 */
+        : inPlan[l.order_number]
         ? "<span class='tick' data-in-plan='true'>✓ უკვე დღის გეგმაშია</span>"
         : "<button class='fixbtn' onclick=\"planAskAdd('"+encodeURIComponent(l.order_number)+"')\">დამატება</button>")+"</td></tr>";
   }).join('');
@@ -5529,6 +5580,7 @@ async function planAdd(enc, action, preset, drv){
   var on=decodeURIComponent(enc);
   var l=(LIVE||[]).filter(function(x){ return x.order_number===on; })[0];
   var day=ymd_(nextWorkDay_());
+  if(l && l.unassigned_drv){ toast(UNASG_KA); return; }   /* DOS-UNASSIGNED-20261202 u1 */
   var why=preset;
   if(why==null){
     why=prompt('რატომ იხსნება ეს ტვირთი ხვალინდელი დღიდან?');
@@ -9983,6 +10035,7 @@ function scpModel_() {
   var cutD = addDays_(workToday_(), -30);
   var byName = {};
   L.forEach(function (r) {
+    if (r.unassigned_drv) return;   /* DOS-UNASSIGNED-20261202 u2 */
     var nm = drvName_(r) || (r.driver_id_sd ? ('SD ' + r.driver_id_sd) : '');
     if (!nm) return;
     if (!byName[nm]) byName[nm] = { name: nm, loads: [], last: '' };
@@ -13040,13 +13093,14 @@ function uTouch() { U.mut++; U._mem = null; }
    every row again for every page (six pages of 3-4 s). Read like this, each row is looked at once. */
 async function uLoadsOf(co) {
   var out = [], last = null, lkp = (typeof drvLockRows_ === 'function') ? drvLockRows_(co) : null;   /* DOS-REASSIGN-20261130: read beside the loads */
+  var uap = (typeof unasgRows_ === 'function') ? unasgRows_(co) : null;   /* DOS-UNASSIGNED-20261202 u1 */
   for (var i = 0; i < 400; i++) {
     var q = sb.from('loads').select(U_COLS).eq('company_id', co).is('deleted_at', null);
     if (last != null) q = q.gt('order_number', last);
     var r = await q.order('order_number', { ascending: true }).limit(1000);
     if (r.error) { var pe = new Error('partial_read loads: ' + (r.error.message || r.error.code || 'error')); pe.partial = true; pe.cause = r.error; throw pe; }
     var rows = r.data || []; out = out.concat(rows);
-    if (rows.length < 1000) return lkp ? drvLockApply_(out, lkp) : out;   /* DOS-REASSIGN-20261130 */
+    if (rows.length < 1000) { var ua = uap ? unasgApply_(out, uap, co) : null; if (lkp) await drvLockApply_(out, lkp); if (ua) await ua; return out; }   /* DOS-REASSIGN-20261130 · DOS-UNASSIGNED-20261202 u1 */
     last = rows[rows.length - 1].order_number;
   }
   var le = new Error('partial_read loads: row limit'); le.partial = true; throw le;
@@ -14664,6 +14718,31 @@ function hmGridHtml(all) {
   if (off.length) html += '<div class="u-section-t"><button type="button" class="u-btn" data-u-hm-off aria-expanded="' + HM.off + '">' + ic(HM.off ? 'chevron-up' : 'chevron-down') + 'მიმდინარე კომპანიის გარეშე · ' + off.length + '</button><span>რეესტრში გამორთულია და არცერთ კომპანიაში არ მუშაობს. სხვა კომპანიაში გადასული მძღოლის ძველი ჩანაწერი აქ არ ჩანს — ის მძღოლების დაფის ისტორიაშია.</span></div>' + (HM.off ? '<div class="u-cards">' + off.map(hmCard).join('') + '</div>' : '');
   return { html: html, n: on.length, cur: on.length + dorm.length, unreg: on.concat(dorm).filter(function (x) { return x.d._unreg; }).length };
 }
+/* DOS-UNASSIGNED-20261202 u1 · მხოლოდ მენეჯმენტი: ყველა მიუნიჭებელი მძღოლი თავისი ღია ტვირთებით — ერთ ადგილას. წყარო: იგივე ხედი (loads_unassigned),
+   რომლითაც ტვირთები უკვე მონიშნულია; აქ არაფერი იწერება — ღილაკი არსებულ „მძღოლების დაფას“ ხსნის (ძიება შევსებული), მინიჭება იქ ხდება. */
+function hmUnassignedHtml() {
+  if (!uiActive() || !uReady()) return '';
+  var by = {}, keys = [];
+  (U.cos || []).forEach(function (c) {
+    var B = U.by[c.company_id]; if (!uScopeIn(c.company_id) || !B) return;
+    var reg = {}; (B.drivers || []).forEach(function (d) { reg[d.name] = 1; });
+    (B.loads || []).forEach(function (l) {
+      if (!l.unassigned_drv || l.is_canceled || l.status === 'delivered' || l.delivery_completed) return;
+      var nm = l.driver_name || (l.driver_id_sd ? 'SD ' + l.driver_id_sd : ''); if (!nm) return;
+      var k = c.company_id + '|' + nm; if (!by[k]) { by[k] = { code: c.code, name: nm, q: l.driver_name || '', reg: !!reg[nm], loads: [] }; keys.push(k); }
+      by[k].loads.push(l);
+    });
+  });
+  if (!keys.length) return '';
+  keys.sort(function (a, b) { return (by[a].code + by[a].name).localeCompare(by[b].code + by[b].name, 'ka'); });
+  var rows = keys.map(function (k) { var x = by[k];
+    x.loads.sort(function (a, b) { return String(puDay_(a)).localeCompare(String(puDay_(b))) || String(a.order_number).localeCompare(String(b.order_number)); });
+    return '<li data-u-ua-row="' + h(x.name) + '"><b>' + h(x.name) + '</b> · ' + h(x.code) + (x.reg ? '' : ' · <b>რეგისტრირებული არ არის</b>') + ' — ' +
+      x.loads.map(function (l) { return h(l.order_number) + ' · ' + (l.status === 'picked_up' ? 'აყვანილია' : 'ასაღებია') + ' · ' + h(uDayShort(puDay_(l))); }).join('; ') +
+      ' <button type="button" class="u-btn u-link" data-u-ua-open="' + h(x.q) + '">მძღოლების დაფაზე გახსნა →</button></li>'; });
+  return '<details class="u-sdx" data-u-ua open style="margin:0 0 14px"><summary><b>მიუნიჭებელი მძღოლები · ' + keys.length + '</b> — მხოლოდ მენეჯმენტს უჩანს</summary>' +
+    '<p class="u-note">ამ მძღოლებს მენეჯმენტის მინიჭებული დისპეჩერი არ ჰყავთ. მათი ღია ტვირთები არცერთი დისპეჩერის გეგმაში და ცვლის დახურვაში არ ითვლება, სანამ მენეჯმენტი დისპეჩერს არ მიანიჭებს.</p><ul style="margin:6px 0 0 18px;padding:0">' + rows.join('') + '</ul></details>';
+}
 function hmShiftsHtml() {
   /* DOS-SHIFTS-UI-20261117: the same reporting workday and counts as the Shifts page's Today tile (08:00–08:00 Tbilisi) */
   var td = shTday(), C = SH.cw[td], on = null, cn = null, pn = pendingCount();
@@ -14688,7 +14767,7 @@ PAGES.overview = {
     var missing = (U.cos || []).filter(function (c) { return uScopeIn(c.company_id) && U.by[c.company_id].homeError; });
     if (missing.length) st += '<p class="u-note" role="status">' + h(missing.map(function (c) { return c.code; }).join(', ')) + ' · მიმდინარე რეისები ვერ გადამოწმდა. მძღოლის სტატუსი შეიძლება მოძველებული იყოს. განაახლეთ გვერდი.</p>';
     view.innerHTML = '<div class="u-page" id="u-home"><h1 class="h-sr">მთავარი</h1>' + st +
-      (uReady() ? hmSummaryHtml(act) +
+      (uReady() ? hmSummaryHtml(act) + hmUnassignedHtml() +   /* DOS-UNASSIGNED-20261202 u1 */
         '<div class="u-toolbar"><label class="u-search" for="u-hm-q">' + ic('search') + '<input id="u-hm-q" type="search" value="' + h(HM.q) + '" placeholder="მოძებნე მძღოლი" aria-label="მოძებნე მძღოლი"></label>' + uScopeSelect('u-hm-co') +
         '</div><div id="u-hm-grid">' + g.html + '</div>' + sdxUnresolvedHtml_() : '') +
       hmShiftsHtml() + '<p class="u-note" style="margin-top:14px">სტატუსი ეფუძნება Super Dispatch-ის ტვირთებს და აპში ჩაწერილ დასვენება/შეკეთების პერიოდებს. „გაჩერებული“ — მძღოლი, რომელსაც ბოლო 30 დღეში ტვირთი ჰქონდა და ახლა არც აყვანილი, არც დაგეგმილი ტვირთი არ აქვს (იგივე ფარგლები, რაც ცოცხალ დაფაზე). გაჩერების დრო ითვლება ბოლო ჩაბარებიდან; თუ ჩაბარების დრო არ ჩანს, დრო არ გამოითვლება. ' +
@@ -14699,6 +14778,7 @@ PAGES.overview = {
     var a;
     if ((a = el.closest('[data-u-unflip]'))) { var id = a.getAttribute('data-u-unflip'); hmFlip(null); var f = document.querySelector('#u-home [data-u-flip="' + (window.CSS && CSS.escape ? CSS.escape(id) : id) + '"]'); if (f) f.focus(); return; }
     if ((a = el.closest('[data-u-flip]'))) { var fid = a.getAttribute('data-u-flip'); hmFlip(fid); var c = a.closest('[data-u-card]'), b = c && c.querySelector('.u-backclose'); if (b) setTimeout(function () { try { b.focus({ preventScroll: true }); } catch (x) {} }, 60); return; }
+    if ((a = el.closest('[data-u-ua-open]'))) { DR.q = a.getAttribute('data-u-ua-open') || ''; DR.edit = null; DR.add = null; HM.flip = null; return go('drivers'); }   /* DOS-UNASSIGNED-20261202 u1: existing Drivers board, no new write path */
     if (el.closest('[data-u-hm-off]')) { HM.off = !HM.off; return render(); }
     if (el.closest('[data-u-hm-dorm]')) { HM.dorm = !HM.dorm; return render(); }
   },
