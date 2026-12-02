@@ -1131,7 +1131,7 @@ function critFetch_(name, co){
   if(!co) return Promise.reject(new Error('no_company'));
   switch(name){
     case 'doc_hist': return selAll_(function(){ return sb.from('doc_hist_exemption').select('company_id,order_number,scope,revoked_at').eq('company_id',co).eq('scope','invoice_bol').is('revoked_at',null); },'order_number');
-    case 'loads':   return (function(lkp, uap){ return selAll_(function(){ return sb.from('loads').select(LOAD_COLS_).eq('company_id', co).is('deleted_at', null); },'order_number').then(function(rows){ return Promise.all([drvLockApply_(rows, lkp), unasgApply_(rows, uap, co)]).then(function(){ return rows; }); }); })(drvLockRows_(co), unasgRows_(co));   /* DOS-REASSIGN-20261130 · DOS-UNASSIGNED-20261202 u1 */
+    case 'loads':   return (function(lkp, uap, fup){ return selAll_(function(){ return sb.from('loads').select(LOAD_COLS_).eq('company_id', co).is('deleted_at', null); },'order_number').then(function(rows){ return Promise.all([drvLockApply_(rows, lkp), unasgApply_(rows, uap, co), fuApply_(rows, fup, co)]).then(function(){ return rows; }); }); })(drvLockRows_(co), unasgRows_(co), fuRows_(co));   /* DOS-REASSIGN-20261130 · DOS-UNASSIGNED-20261202 u1 · DOS-DOCFOLLOWUP-20261202 f1 */
     case 'actions': return selAll_(function(){ return sb.from('load_actions').select('*').eq('company_id', co); },'order_number');
     case 'plan':    return selAll_(function(){ return sb.from('day_plan').select('*').eq('company_id', co).gte('work_day', addDays_(ymd_(new Date()),-21)); },'id');
     case 'waivers': return selAll_(function(){ return sb.from('load_waivers').select('*').eq('company_id', co).gte('work_day', addDays_(ymd_(new Date()),-21)); },'id');
@@ -2549,7 +2549,7 @@ function rBoard(){
      ძველი ვალი მენეჯმენტის მხარეს იმართება, არა ცვლის დახურვისას. */
   var delDayOf_=function(l){ return String(l.delivery_completed||'').slice(0,10); };
   /* MCSR-006 B1: ინვოისი/ჩეკი — ვინც ტვირთი დაჯავშნა, მისი ვალია (მძღოლის გადასვლა ვალს არ გადაიტანს) */
-  var LD=docLoads_();
+  var LD=(LIVE||[]).filter(function(l){ return docMineK_(l,'invoice'); }), LDK=(LIVE||[]).filter(function(l){ return docMineK_(l,'check'); });   /* DOS-DOCFOLLOWUP-20261202 f1: ინვოისი და ჩეკი ცალ-ცალკე */
   var delivered=LD.filter(function(l){ return delDayOf_(l) && delDayOf_(l)>=DOC_FROM; });
   /* SD-დან ინვოისის სტატუსი საათში ერთხელ მოდის — დისპეტჩერს იმდენ ხანს
      ოფისში ჯდომა არ უნდა უწევდეს. „გავაგზავნე“ მონიშვნა gate-ს მაშინვე ხურავს,
@@ -2564,7 +2564,7 @@ function rBoard(){
        ეჭვობს დოკუმენტს, მაგრამ დისპეტჩერს ახსნის საშუალება უნდა ჰქონდეს. */
     if(histDocEx_(l) || waivOk_('invoice',l.order_number,tday)) return false;
     return invNeeded_(l) && !docsDone_(l); }).sort(byNew);
-  var chkP=LD.filter(function(l){ return chkOpen_(l) && chkDueDay_(l)>=CHK_FROM; })
+  var chkP=LDK.filter(function(l){ return chkOpen_(l) && chkDueDay_(l)>=CHK_FROM; })
             .sort(function(a,b){ return chkDueDay_(b).localeCompare(chkDueDay_(a)); });
   /* SC-STABILIZE-001-P0: orders the server refused on stay red until their evidence changes */
   var scOpen=scOpen_(tday), scHas=function(g){ return scOpen.some(function(x){ return x.gate===g; }); };
@@ -2592,7 +2592,7 @@ function rBoard(){
           "<button class='fixbtn' style='margin-right:6px' title='ჩეკი მძღოლმა თვითონ გაანაღდა — ფული მასთანაა' onclick=\"chkResolve('"+e0+"','driver_cashed')\">მძღოლმა გაანაღდა</button>"+
           "<button class='fixbtn' title='ჩეკის ნაცვლად ადგილზე ქეში დაგვახვედრეს' onclick=\"chkResolve('"+e0+"','cash_on_site')\">ქეში იყო</button>"; }
       var dz=(kind==='chk')?(" ondragover=\"event.preventDefault()\" ondrop=\"chkDrop('"+encodeURIComponent(l.order_number)+"',event)\" title='ჩეკის ფოტო აქ ჩააგდე ან დააჭირე „ჩასმა Ctrl+V“'"):"";
-      return "<div class='gate' style='padding-left:34px'"+dz+"><div class='ic' style='visibility:hidden'>·</div><div class='t'><b>"+esc(l.order_number)+"</b>"+inopChip_(l)+(kind==='bol'?histDocChip_(l):'')+docUnconfChip_(l)+"<span>"+esc(l.driver_name||'—')+" · "+esc(locShort(l.pickup_location))+" → "+esc(locShort(l.delivery_location))+" · "+money(grossOf_(l))+"</span></div>"+act+"</div>";
+      return "<div class='gate' style='padding-left:34px'"+dz+"><div class='ic' style='visibility:hidden'>·</div><div class='t'><b>"+esc(l.order_number)+"</b>"+inopChip_(l)+(kind==='bol'?histDocChip_(l):'')+docLblChip_(l, kind==='bol'?'invoice':'check')+"<span>"+esc(l.driver_name||'—')+" · "+esc(locShort(l.pickup_location))+" → "+esc(locShort(l.delivery_location))+" · "+money(grossOf_(l))+"</span></div>"+act+"</div>";
     }).join('') + (items.length>(lim||8) ? "<div class='muted' style='padding:4px 15px 12px 49px;font-size:12px'>…და კიდევ "+(items.length-(lim||8))+"</div>" : '');
   }
   var CC=(PCONT||[]).filter(function(r){ return !r.not_required && callNeeded_(r.order_number); });
@@ -2921,8 +2921,8 @@ function scFp_(gate, order, day){
   try{
     var l=order?(loadOf_(order)||null):null, a=order?actOf_(order):{};
     var L=l?[l.status,l.pickup_completed,l.delivery_completed,l.payment_terms,l.invoice_sent_at,l.booking_dispatcher,l.dispatcher_name,l.driver_name,l.pu_venue,l.is_canceled]:null;
-    if(gate==='invoice') return JSON.stringify([L,histDocEx_(l),a.bol_sent_at||null,scWaivFp_('invoice',order,day),scWaivFp_('invoice','',day)]);
-    if(gate==='check') return JSON.stringify([L,a.check_uploaded_at||null,a.check_resolution||null,scWaivFp_('check',order,day),scWaivFp_('check','',day)]);
+    if(gate==='invoice') return JSON.stringify([L,histDocEx_(l),a.bol_sent_at||null,scWaivFp_('invoice',order,day),scWaivFp_('invoice','',day)].concat(fuOf_(l,'invoice') ? ['fu:'+fuOf_(l,'invoice')] : []));   /* DOS-DOCFOLLOWUP-20261202 f1 */
+    if(gate==='check') return JSON.stringify([L,a.check_uploaded_at||null,a.check_resolution||null,scWaivFp_('check',order,day),scWaivFp_('check','',day)].concat(fuOf_(l,'check') ? ['fu:'+fuOf_(l,'check')] : []));   /* DOS-DOCFOLLOWUP-20261202 f1 */
     if(gate==='appt') return JSON.stringify([L,a.appt_at||null,scWaivFp_('appt',order,day),scWaivFp_('appt_all','',day)]);
     if(gate==='gatepass') return JSON.stringify([L,a.gate_pass_path||null,scWaivFp_('gatepass',order,day),scWaivFp_('gatepass_all','',day)]);
     if(gate==='calls'){
@@ -3648,6 +3648,59 @@ function mineWork_(l){
 }
 function myLoads_(){ return (LIVE||[]).filter(mineWork_); }
 /* MCSR-006 B1 — same rule as close_gates_co: booked by me, or (booking unknown) my current work */
+/* DOS-DOCFOLLOWUP-20261202 f1 · მენეჯმენტს შეუძლია ცალკეული ჩეკის ან ინვოისის მიხედვა სხვა დისპეჩერს დაავალოს; ტვირთის ჯავშნის ჩანაწერი ამით
+   არ იცვლება (მფლობელი 2026-12-02). ცხრილი doc_followup_v1 (company_id, order_number, kind = 'invoice' | 'check', dispatcher_name): ჩანაწერი
+   დისპეჩერით = ამ ტვირთის ეს საქმე მხოლოდ მას მოეთხოვება — არც დამჯავშნელს, არც იმას, ვისაც ძველი წესი აირჩევდა. ჩანაწერი არ არის = წესი
+   უცვლელია (docMine_). ორი საქმე ერთმანეთისგან დამოუკიდებელია. წვდომა არ იცვლება. გვერდი ცხრილს ტვირთების წაკითხვის პარალელურად კითხულობს
+   (არა უმეტეს 6 წამისა; ტვირთების მოსვლიდან 1.5 წამს ელოდება) და ტვირთებს ნიშნავს (l._fu). სანამ ცხრილი არ არსებობს, ვერ იკითხება ან აგვიანებს —
+   ნიშანი არ არის და ყველაფერი ზუსტად ძველებურადაა, შეტყობინების გარეშე. აქ არაფერი იწერება: წერს მხოლოდ მენეჯმენტის ფუნქცია doc_followup_set_v1. */
+var FU_ON={}, FU_MAP={};
+function fuRows_(co){
+  var read=(async function(){
+    try{
+      if(!co) return null;
+      var rows=await selAll_(function(){ return sb.from('doc_followup_v1').select('order_number,kind,dispatcher_name').eq('company_id', co).not('dispatcher_name','is',null); },['order_number','kind']);
+      var m=Object.create(null);
+      (rows||[]).forEach(function(r){ if(!r || r.order_number==null || !r.dispatcher_name || (r.kind!=='invoice' && r.kind!=='check')) return; (m[r.order_number]||(m[r.order_number]={}))[r.kind]=r.dispatcher_name; });
+      return m;
+    }catch(e){ return null; }
+  })();
+  var late=new Promise(function(res){ setTimeout(function(){ res(null); }, 6000); });
+  return Promise.race([read, late]);
+}
+function fuMark_(rows, m){
+  (rows||[]).forEach(function(l){ if(!l) return; var f=(m && l.order_number!=null) ? m[l.order_number] : null;
+    if(f) l._fu={invoice:f.invoice, check:f.check}; else if(l._fu) delete l._fu; });
+}
+async function fuApply_(rows, p, co){
+  var ok=false, map=null;
+  try{ var m=await Promise.race([p, new Promise(function(res){ setTimeout(function(){ res('__grace__'); }, 1500); })]);
+    if(m && m!=='__grace__'){ ok=true; map=m; fuMark_(rows, m); }
+  }catch(e){}
+  if(co){ FU_ON[co]=ok; FU_MAP[co]=map; }
+  return rows;
+}
+/* მენეჯმენტის ჩანაწერის შემდეგ: ნიშნები ხელახლა იკითხება და ამ კომპანიის უკვე ჩატვირთულ ტვირთებზე (და „ნახვა როგორც“ რეჟიმის შენახულ ასლზე) ახლდება.
+   თუ ვერ წაიკითხა — რჩება ის, რაც იყო, მომდევნო ჩვეულებრივ განახლებამდე. */
+async function fuReload_(co){
+  var m=await fuRows_(co);
+  if(!m) return false;
+  FU_ON[co]=true; FU_MAP[co]=m;
+  if(COID()===co){ fuMark_(LIVE, m); if(VA.raw.loads && VA.raw.loads.co===co) fuMark_(VA.raw.loads.v, m); }
+  return true;
+}
+function fuOf_(l, K){ var f=l && l._fu; return (f && f[K]) || null; }
+/* K = 'invoice' ან 'check'. მენეჯმენტის ხედი — ყველაფერი (როგორც docMine_); ნიშანი ამ საქმეზე — მხოლოდ დავალებული დისპეჩერი; სხვა შემთხვევაში docMine_. */
+function docMineK_(l, K){
+  if(!USER || isMgmtView()) return true;
+  var f=fuOf_(l, K);
+  if(f) return f===MYD();
+  return docMine_(l);
+}
+var FU_TIP={check:'ამ ტვირთის ჩეკს შენ მიხედავ — ასე დაადგინა მენეჯმენტმა. ტვირთის ჯავშნის ჩანაწერი არ შეცვლილა.', invoice:'ამ ტვირთის ინვოისს შენ მიხედავ — ასე დაადგინა მენეჯმენტმა. ტვირთის ჯავშნის ჩანაწერი არ შეცვლილა.'};
+function fuMine_(l, K){ var f=fuOf_(l, K); return !!(f && l && !l._scOnly && USER && !isMgmtView() && f===MYD()); }
+function docLblChip_(l, K){ return fuMine_(l, K) ? " <span class='chip' data-fu='"+K+"' title='"+FU_TIP[K]+"'>მენეჯმენტის დავალებით</span>" : docUnconfChip_(l); }
+function docLblTag_(l, K){ return fuMine_(l, K) ? " · <span class='scp-tag' data-fu='"+K+"' title='"+FU_TIP[K]+"'>მენეჯმენტის დავალებით</span>" : docUnconfTag_(l); }
 function docMine_(l){
   if(!USER || isMgmtView()) return true;
   if(l.booking_dispatcher) return l.booking_dispatcher===MYD();
@@ -9226,8 +9279,8 @@ function sdDelWarn_(l){
   /* REVIEW-01 R1: recipients = every dispatcher whose shift close for shift_day carries the order (the evaluator's own branches), each with
      its state for that shift; [] = nobody. An explanation passes one shift only — the order stays listed as outstanding. */
   function obRecips_(o) { return Array.isArray(o.recipients) ? o.recipients : []; }
-  function obAttention_(o) { return !obRecips_(o).length || o.category !== 'booked'; }
-  var OB_VIA = { booking: 'დამჯავშნელი', load_dispatcher: 'ტვირთზე მისი სახელია', driver_owner: 'მძღოლი მასთანაა', next_day_plan: 'ხვალინდელ გეგმაში აქვს' };
+  function obAttention_(o) { var r = obRecips_(o); if (!r.length) return true; if (o.category === 'booked') return false; return !(obUnsettled_(o) && r.some(function (x) { return (x.via || []).indexOf('follow_up') >= 0; })); }   /* DOS-DOCFOLLOWUP-20261202 f1 */
+  var OB_VIA = { booking: 'დამჯავშნელი', load_dispatcher: 'ტვირთზე მისი სახელია', driver_owner: 'მძღოლი მასთანაა', next_day_plan: 'ხვალინდელ გეგმაში აქვს', follow_up: 'მენეჯმენტის დავალებით' };
   function obState_(r, day) {
     if (r.state === 'explained') return { t: 'ახსნით გავლილი ' + gd(day) + '-ს — ვალი რჩება', c: 'var(--warn, #8b631e)' };
     if (r.state === 'gate_explained') return { t: 'ჯგუფური ახსნით გავლილი ' + gd(day) + '-ს — ვალი რჩება', c: 'var(--warn, #8b631e)' };
@@ -9259,7 +9312,7 @@ function sdDelWarn_(l){
     }
   }
   function openResolve_(o) {
-    if (resolveBusy || !manager_()) return;
+    if (resolveBusy || following || !manager_()) return;   /* DOS-DOCFOLLOWUP-20261202 f1: one form at a time */
     resolving = { company: COID(), order: o.order_number, source: o.booking_source == null ? null : o.booking_source, step: 1, who: '', note: '', error: '', focus: '' };
     if (!accountsLoading) accounts = null;          /* a fresh account list for every form (an account added meanwhile is offered) */
     obNotice = ''; renderDispatchers_(); loadAccounts_();
@@ -9362,6 +9415,114 @@ function sdDelWarn_(l){
     if (r.error) { var er = line_(box, r.error, false, 'color:var(--crit);font-size:12.5px;margin-top:6px'); er.setAttribute('role', 'alert'); }
     actions.appendChild(cancel); box.appendChild(actions);
   }
+  /* DOS-DOCFOLLOWUP-20261202 f1 · მენეჯმენტი ერთი ჩეკის ან ერთი ინვოისის მიხედვას დისპეჩერს ავალებს (doc_followup_set_v1). ჯავშნის ჩანაწერი არ იცვლება.
+     ერთდროულად მხოლოდ ერთი ფორმაა ღია — ან პასუხისმგებლის დადგენა, ან ეს; დაკავებულობა (resolveBusy) საერთოა. */
+  var following = null, FU_KA = { check: 'ჩეკი', invoice: 'ინვოისი' }, FU_KA_GEN = { check: 'ჩეკის', invoice: 'ინვოისის' }, FU_REMOVE = '__remove__';
+  function fuKnown_() { return FU_ON[COID()] === true; }
+  function obFuRec_(o) { return obRecips_(o).filter(function (x) { return (x.via || []).indexOf('follow_up') >= 0; })[0] || null; }
+  function obFuRead_(o) { var m = fuKnown_() ? FU_MAP[COID()] : null, f = (m && o.order_number != null) ? m[o.order_number] : null; return (f && f[o.kind]) || null; }
+  /* the follow-up the row shows: the recipient asked "by management's assignment"; when nobody is asked, the row the page itself read */
+  function obFu_(o) { var r = obFuRec_(o); return r ? r.dispatcher : (!obRecips_(o).length ? obFuRead_(o) : null); }
+  function openFollow_(o) {
+    if (resolveBusy || resolving || following || !manager_() || !fuKnown_()) return;
+    following = { company: COID(), order: o.order_number, kind: o.kind === 'check' ? 'check' : 'invoice', expected: obFu_(o), step: 1, who: '', note: '', error: '', focus: '' };
+    if (!accountsLoading) accounts = null;
+    obNotice = ''; renderDispatchers_(); loadAccounts_();
+  }
+  function closeFollow_() { if (resolveBusy) return; following = null; renderDispatchers_(); }
+  async function submitFollow_() {
+    var f0 = following;
+    if (!f0 || f0.step !== 2 || resolveBusy || !manager_() || f0.company !== COID()) return;
+    var email = USER.email, settled = false, to = f0.who === FU_REMOVE ? null : f0.who; resolveBusy = true; f0.error = ''; renderDispatchers_();
+    try {
+      var result = await sb.rpc('doc_followup_set_v1', { p_company_id: f0.company, p_order: f0.order, p_kind: f0.kind, p_dispatcher: to, p_note: f0.note, p_expected: f0.expected });
+      if (result.error) throw result.error;
+      if (!result.data || result.data.order !== f0.order || result.data.kind !== f0.kind || (result.data.follow_up == null ? null : result.data.follow_up) !== to) throw new Error('unconfirmed answer');
+      if (!sameUser_(email)) return;
+      settled = true; following = null;
+      obNotice = 'ტვირთი ' + f0.order + ': ' + (to ? (FU_KA[f0.kind] + ' დაევალა — ' + to + ' ✓') : (FU_KA_GEN[f0.kind] + ' დავალება მოიხსნა ✓'));
+    } catch (e) {
+      console.error('Follow-up save failed', e);
+      if (!sameUser_(email)) return;
+      var m = String((e && e.message) || ''), c = String((e && e.code) || '');
+      if (c === '40001' || /\bchanged\b/.test(m)) { following = null; obNotice = 'დავალება ამასობაში შეიცვალა — სია ხელახლა ჩაიტვირთა.'; }
+      else {
+        f0.error = /not_an_active_dispatcher/.test(m) ? 'არჩეული სახელი ამ კომპანიის აქტიური დისპეჩერი აღარ არის — აირჩიე სხვა.'
+          : /assignee_cannot_open_load/.test(m) ? 'ეს დისპეჩერი ამ ტვირთს თავის ეკრანზე ვერ ხედავს (ტვირთის მძღოლი მასთან არ არის) — ჯერ მძღოლი მიანიჭე ან სხვა დისპეჩერი აირჩიე.'
+          : /note_required/.test(m) ? 'მიუთითე, რაზე დაყრდნობით (მინიმუმ 5 სიმბოლო).'
+          : missingFn_(e) ? 'ეს მოქმედება სერვერზე ჯერ ჩართული არ არის.'
+          : c === '42501' ? 'ამის უფლება არ გაქვს.'
+          : 'პასუხი ვერ დადასტურდა — სია ხელახლა ჩაიტვირთა. გადაამოწმე, ჩაიწერა თუ არა, სანამ ხელახლა სცდი.';
+        if (/not_an_active_dispatcher|assignee_cannot_open_load|note_required/.test(m)) f0.step = 1;
+      }
+    } finally {
+      resolveBusy = false;
+      if (sameUser_(email)) { try { await fuReload_(f0.company); } catch (e2) {} reloadObligations_(); }
+    }
+    return settled;
+  }
+  function renderFollow_(work, list) {
+    var f = following, kk = FU_KA[f.kind], box = el_('div', null, 'margin:12px 0;padding:12px 14px;border:1.5px dashed var(--line, #c9d1c6);border-radius:10px');
+    box.setAttribute('data-ob-fuform', f.order); box.setAttribute('data-ob-fukind', f.kind); work.appendChild(box);
+    box.appendChild(el_('div', 'ტვირთი ' + f.order + ' · ' + kk + ' — ვის დაევალოს', 'font-weight:700;margin-bottom:6px'));
+    var row = list.filter(function (o) { return o.order_number === f.order && o.kind === f.kind; })[0];
+    var actions = el_('div', null, 'display:flex;gap:8px;flex-wrap:wrap;margin-top:10px');
+    var cancel = button_(f.step === 2 ? 'უკან' : 'გაუქმება', function () { if (f.step === 2) { f.step = 1; f.error = ''; renderDispatchers_(); } else closeFollow_(); }, false);
+    cancel.className = 'fixbtn'; cancel.disabled = resolveBusy; cancel.setAttribute('data-ob-cancel', '1');
+    if (!row || obFu_(row) !== f.expected) {
+      if (f.error) { var er0 = line_(box, f.error, false, 'color:var(--crit);font-size:12.5px;margin-bottom:4px'); er0.setAttribute('role', 'alert'); }
+      line_(box, 'ეს საქმე სიაში აღარ არის ისე, როგორც ფორმის გახსნისას — დავალება შეიცვალა ან საქმე დაიხურა. დახურე და, თუ საჭიროა, თავიდან დაიწყე სიიდან.', false, 'font-size:12.5px');
+      cancel.textContent = 'დახურვა'; cancel.onclick = function () { following = null; renderDispatchers_(); }; actions.appendChild(cancel); box.appendChild(actions); return;
+    }
+    if (f.step === 1) {
+      line_(box, 'ჯავშნის ჩანაწერი არ იცვლება. ცვლის დახურვისას ეს ' + kk + ' მხოლოდ არჩეულ დისპეჩერს მოეთხოვება.', true, 'font-size:12.5px');
+      if (f.expected) line_(box, 'ახლა დავალებულია: ' + f.expected, true, 'font-size:12.5px');
+      if (accountsError) line_(box, accountsError, false, 'color:var(--crit);font-size:12.5px');
+      else if (!accounts) line_(box, 'ანგარიშების სია იტვირთება…', true, 'font-size:12.5px');
+      else {
+        var sel = el_('select', null, 'display:block;margin:8px 0;min-width:280px;max-width:100%;padding:6px'); sel.setAttribute('data-ob-fuwho', '1'); sel.setAttribute('aria-label', 'დისპეჩერი');
+        var names = Array.from(new Set(accounts.map(function (a) { return a.dispatcher_name; }))).filter(function (n) { return accountInfo_(n).asks; }).sort(function (a, b) { return a.localeCompare(b, 'ka'); });
+        var first = el_('option', '— აირჩიე —'); first.value = ''; sel.appendChild(first);
+        names.forEach(function (n) { var op = el_('option', n); op.value = n; sel.appendChild(op); });
+        if (f.expected) { var rm = el_('option', 'დავალების მოხსნა — დაბრუნდეს ჯავშნის წესზე'); rm.value = FU_REMOVE; sel.appendChild(rm); }
+        sel.value = f.who; sel.disabled = resolveBusy;
+        sel.addEventListener('change', function () { f.who = sel.value; });
+        box.appendChild(sel);
+        var note = el_('textarea', null, 'display:block;width:100%;max-width:560px;min-height:58px;margin:4px 0;padding:6px;font:inherit');
+        note.setAttribute('data-ob-funote', '1'); note.setAttribute('aria-label', 'მიზეზი');
+        note.placeholder = 'რატომ? (სავალდებულო)';
+        note.value = f.note; note.disabled = resolveBusy;
+        note.addEventListener('input', function () { f.note = note.value; });
+        note.addEventListener('focus', function () { f.focus = 'note'; });
+        note.addEventListener('blur', function () { if (note.isConnected) f.focus = ''; });
+        box.appendChild(note);
+        if (f.focus === 'note') { note.focus(); try { note.setSelectionRange(note.value.length, note.value.length); } catch (e) {} }
+        var next = button_('შემდეგი', function () {
+          f.who = sel.value; f.note = note.value;
+          if (!f.who) f.error = 'აირჩიე დისპეჩერი.';
+          else if (f.note.trim().length < 5) f.error = 'მიუთითე, რაზე დაყრდნობით (მინიმუმ 5 სიმბოლო).';
+          else { f.error = ''; f.step = 2; f.focus = ''; }
+          renderDispatchers_();
+        }, false);
+        next.className = 'fixbtn'; next.disabled = resolveBusy; next.setAttribute('data-ob-funext', '1'); actions.appendChild(next);
+      }
+    } else {
+      var to = f.who === FU_REMOVE ? null : f.who, cur = obRecips_(row).map(function (x) { return x.dispatcher; }).filter(function (d, i, s) { return s.indexOf(d) === i; });
+      if (to) {
+        var l1 = line_(box, 'ცვლის დახურვისას ეს ' + kk + ' მოეთხოვება მხოლოდ დისპეჩერს — ' + to + '.', false, 'font-weight:650'); l1.setAttribute('data-ob-fuasked', to);
+        var dropped = cur.filter(function (d) { return d !== to; });
+        if (dropped.length) { var dl = line_(box, 'ამიერიდან აღარ მოეთხოვება: ' + dropped.join(', ') + '.', false, 'font-size:12.5px'); dl.setAttribute('data-ob-dropped', '1'); }
+      } else {
+        var l2 = line_(box, 'დავალება მოიხსნება (' + f.expected + '). ამის შემდეგ ეს ' + kk + ' ისევ ჯავშნის წესით მოეთხოვება — ვის, სია ხელახლა ჩატვირთვისას გამოჩნდება.', false, 'font-weight:650'); l2.setAttribute('data-ob-furemove', '1');
+      }
+      line_(box, 'მიზეზი: ' + f.note.trim(), false, 'font-size:12.5px;white-space:pre-wrap');
+      line_(box, 'ჩაიწერება შენი სახელით. ტვირთის ჯავშნის ჩანაწერი არ იცვლება.', true, 'font-size:12px');
+      var ok = button_(resolveBusy ? 'იწერება…' : 'დადასტურება და ჩაწერა', function () { submitFollow_(); }, false);
+      ok.className = 'fixbtn'; ok.style.cssText = 'background:var(--good);color:#fff;border-color:var(--good)'; ok.disabled = resolveBusy; ok.setAttribute('data-ob-fuconfirm', '1'); actions.appendChild(ok);
+    }
+    if (f.error) { var er = line_(box, f.error, false, 'color:var(--crit);font-size:12.5px;margin-top:6px'); er.setAttribute('role', 'alert'); }
+    actions.appendChild(cancel); box.appendChild(actions);
+  }
   function obRow_(o) {
     var tr = el_('tr'); tr.setAttribute('data-ob-order', o.order_number); tr.setAttribute('data-ob-kind', o.kind); tr.setAttribute('data-ob-cat', o.category);
     var t1 = el_('td'); line_(t1, o.order_number, false, 'font-weight:650'); line_(t1, (o.driver_name || '—') + (o.gross != null ? ' · ' + money(o.gross) : ''), true, 'font-size:12px'); tr.appendChild(t1);
@@ -9375,11 +9536,11 @@ function sdDelWarn_(l){
     if (rec.length) rec.forEach(function (x) {
       var st = obState_(x, o.shift_day), box5 = el_('div', null, 'margin-bottom:4px'); box5.setAttribute('data-ob-recipient', x.dispatcher); box5.setAttribute('data-ob-state', x.state);
       line_(box5, x.dispatcher, false, 'font-weight:600');
-      line_(box5, (x.via || []).map(function (v) { return OB_VIA[v] || v; }).join(' · ') + (obUnsettled_(o) ? ' — ჯავშანი დაუდასტურებელია' : ''), true, 'font-size:12px');
+      line_(box5, (x.via || []).map(function (v) { return OB_VIA[v] || v; }).join(' · ') + ((obUnsettled_(o) && (x.via || []).indexOf('follow_up') < 0) ? ' — ჯავშანი დაუდასტურებელია' : ''), true, 'font-size:12px');   /* DOS-DOCFOLLOWUP-20261202 f1 */
       line_(box5, st.t, false, 'font-size:12px;font-weight:600;color:' + st.c);
       t5.appendChild(box5);
     });
-    else line_(t5, 'არავის', false, 'color:var(--crit);font-weight:650');
+    else { line_(t5, 'არავის', false, 'color:var(--crit);font-weight:650'); var fuOff = obFuRead_(o); if (fuOff) { var fl = line_(t5, 'დავალებულია: ' + fuOff + ' — ანგარიში აქტიური არ არის', true, 'font-size:12px'); fl.setAttribute('data-ob-fuoff', fuOff); } }   /* DOS-DOCFOLLOWUP-20261202 f1 */
     tr.appendChild(t5);
     var t6 = el_('td', null, 'white-space:normal;font-size:12px;min-width:170px;max-width:290px'), notes = [];
     if (o.explanations) notes.push('დადასტურებული ახსნა: ' + o.explanations + (o.last_explained ? ' (ბოლოს ' + gd(o.last_explained) + ')' : ''));
@@ -9392,17 +9553,23 @@ function sdDelWarn_(l){
     var t7 = el_('td', null, 'white-space:nowrap');
     if (obUnsettled_(o)) {
       var b = button_('პასუხისმგებლის დადგენა', function () { openResolve_(o); }, false);
-      b.className = 'fixbtn'; b.disabled = resolveBusy || !!resolving; b.setAttribute('data-ob-resolve', o.order_number); t7.appendChild(b);
+      b.className = 'fixbtn'; b.disabled = resolveBusy || !!resolving || !!following; b.setAttribute('data-ob-resolve', o.order_number); t7.appendChild(b);
+    }
+    if (fuKnown_()) {   /* DOS-DOCFOLLOWUP-20261202 f1 */
+      var b2 = button_(obFu_(o) ? 'დავალების შეცვლა' : 'დავალება დისპეჩერზე', function () { openFollow_(o); }, false);
+      b2.className = 'fixbtn'; b2.style.cssText = 'display:block;margin-top:4px;border-style:dashed'; b2.disabled = resolveBusy || !!resolving || !!following;
+      b2.setAttribute('data-ob-follow', o.order_number); b2.setAttribute('data-ob-follow-kind', o.kind); t7.appendChild(b2);
     }
     tr.appendChild(t7);
     return tr;
   }
   function renderResponsibility_(work) {
     work.appendChild(el_('h4', 'ინვოისები და ჩეკები — ვისზეა დარჩენილი · ' + (CO ? CO.legal_name : '')));
-    line_(work, 'ყველა დარჩენილი ინვოისი (ითვლება მხოლოდ Super Dispatch-ში გაგზავნა) და ჩეკი ამ კომპანიაში. პასუხისმგებელია ტვირთის დამჯავშნელი — მძღოლის გადაყვანა ან დროებითი ჩანაცვლება ამას არ ცვლის.', true, 'font-size:12px;margin-bottom:8px');
+    line_(work, 'ყველა დარჩენილი ინვოისი (ითვლება მხოლოდ Super Dispatch-ში გაგზავნა) და ჩეკი ამ კომპანიაში. პასუხისმგებელია ტვირთის დამჯავშნელი — მძღოლის გადაყვანა ან დროებითი ჩანაცვლება ამას არ ცვლის.' + (fuKnown_() ? ' მენეჯმენტს შეუძლია ცალკეული ჩეკი ან ინვოისი სხვა დისპეჩერს დაავალოს; ჯავშნის ჩანაწერი ამით არ იცვლება.' : ''), true, 'font-size:12px;margin-bottom:8px');   /* DOS-DOCFOLLOWUP-20261202 f1: the added sentence only while the table was read as existing */
     if (obligationsError || obligations === null || obligationsCompany !== COID()) { work.appendChild(el_('p', obligationsError || 'დარჩენილი საქმეები იტვირთება…')); return; }
     var list = obligations, att = list.filter(obAttention_), shown = obFilter === 'all' ? list : att;
     if (resolving && resolving.company !== COID()) resolving = null;
+    if (following && following.company !== COID()) following = null;   /* DOS-DOCFOLLOWUP-20261202 f1 */
     var last = list.length ? list[0].company_last_close : null, lastMs = last ? Date.parse(String(last).replace(/(\.\d{3})\d+/, '$1')) : NaN;   /* the database sends microseconds */
     if (list.length && (!last || Date.now() - lastMs > 7 * 864e5)) {
       var warn = line_(work, last ? ('ამ კომპანიაში ცვლა ბოლოს ' + gd(last) + '-ს დაიხურა — აქ დარჩენილ საქმეებს ცვლის დახურვისას ახლა არავინ ამოწმებს.')
@@ -9427,6 +9594,7 @@ function sdDelWarn_(l){
     }
     if (obNotice) { var on = line_(work, obNotice, false, 'margin:0 0 10px;font-weight:600'); on.setAttribute('role', 'status'); on.setAttribute('data-ob-notice', '1'); }
     if (resolving) renderResolve_(work, list);
+    if (following) renderFollow_(work, list);   /* DOS-DOCFOLLOWUP-20261202 f1 */
     if (!shown.length) { line_(work, obFilter === 'all' ? 'დარჩენილი ინვოისი ან ჩეკი არ არის.' : 'საყურადღებო საქმე არ არის — ყველა დარჩენილ საქმეს ცვლის დახურვისას მისი დამჯავშნელი ხედავს.', true); return; }
     var ow = el_('div'); ow.className = 'tablewrap';
     var ot = el_('table', null, 'min-width:900px'); ot.setAttribute('data-ob-table', obFilter);
@@ -10060,7 +10228,7 @@ function scpModel_() {
   list = list.filter(function (d) { return !offOf_(d.name, tday); });
 
   var delDayOf_ = function (l) { return String(l.delivery_completed || '').slice(0, 10); };
-  var LD = docLoads_();
+  var LD = (LIVE || []).filter(function (l) { return docMineK_(l, 'invoice'); }), LDK = (LIVE || []).filter(function (l) { return docMineK_(l, 'check'); });   /* DOS-DOCFOLLOWUP-20261202 f1 */
   var delivered = LD.filter(function (l) { return delDayOf_(l) && delDayOf_(l) >= DOC_FROM; });
   var docsDone_ = docsGate_;
   var byNew = function (a, b) { return String(b.delivery_completed || '').localeCompare(String(a.delivery_completed || '')); };
@@ -10068,7 +10236,7 @@ function scpModel_() {
     if (l.is_canceled || l.deleted_at) return false;
     if (histDocEx_(l) || waivOk_('invoice', l.order_number, tday)) return false;
     return invNeeded_(l) && !docsDone_(l); }).sort(byNew);
-  var chkP = LD.filter(function (l) { return chkOpen_(l) && chkDueDay_(l) >= CHK_FROM; })
+  var chkP = LDK.filter(function (l) { return chkOpen_(l) && chkDueDay_(l) >= CHK_FROM; })
             .sort(function (a, b) { return chkDueDay_(b).localeCompare(chkDueDay_(a)); });
   var scOpen = scOpen_(tday), scHas = function (g) { return scOpen.some(function (x) { return x.gate === g; }); };
   scMerge_(invP, scOpen, 'invoice'); scMerge_(chkP, scOpen, 'check');
@@ -10468,7 +10636,7 @@ function scpGates_(M) {
   var iRows = M.invP.slice(0, 12).map(function (l) {
     return scpRow_(l.order_number, esc(l.driver_name || '—') + " · " + esc(locShort(l.pickup_location)) + " → " + esc(locShort(l.delivery_location)) +
       " · " + money(grossOf_(l)) + " · <span class='scp-c no'>ინვოისის გაგზავნა SD-ში არ ჩანს</span>" +
-      (histDoc_(l) ? " · <span class='scp-tag' title='" + HISTDOC_TIP + "'>აპამდე ჩაბარებული · გაგზავნის ჩანაწერი არ გვაქვს</span>" : '') + docUnconfTag_(l),
+      (histDoc_(l) ? " · <span class='scp-tag' title='" + HISTDOC_TIP + "'>აპამდე ჩაბარებული · გაგზავნის ჩანაწერი არ გვაქვს</span>" : '') + docLblTag_(l, 'invoice'),
       "<button type='button' class='scp-btn rfbtn' data-ord='" + scpAttr_(l.order_number) + "' title='SD-ში ინვოისი და BOL გააგზავნე, მერე შეამოწმე' onclick=\"return window.sdRefresh(decodeURIComponent('" + scpEnc_(l.order_number) + "'),this,true)\">SD-ში შემოწმება</button>" +
       waivChip_('invoice', l.order_number, 'ინვოისი და BOL — ' + l.order_number, tday));
   });
@@ -10483,7 +10651,7 @@ function scpGates_(M) {
   /* checks — the existing upload / mark workflow */
   var kRows = M.chkP.slice(0, 12).map(function (l) {
     var a0 = actOf_(l.order_number), e0 = scpEnc_(l.order_number);
-    return scpRow_(l.order_number, esc(l.driver_name || '—') + " · " + esc(locShort(l.pickup_location)) + " → " + esc(locShort(l.delivery_location)) + " · " + money(grossOf_(l)) + docUnconfTag_(l),
+    return scpRow_(l.order_number, esc(l.driver_name || '—') + " · " + esc(locShort(l.pickup_location)) + " → " + esc(locShort(l.delivery_location)) + " · " + money(grossOf_(l)) + docLblTag_(l, 'check'),
       (a0.check_path ? ("<a class='scp-btn' href='#' onclick=\"openCheck('" + scpEnc_(a0.check_path) + "');return false\">ნახვა</a>") : "") +
       "<button type='button' class='scp-btn' onclick=\"chkArm('" + e0 + "')\">ჩასმა Ctrl+V</button>" +
       "<label class='scp-btn'>ფაილი<input type='file' accept='image/*,application/pdf' capture='environment' style='display:none' onchange=\"upCheck('" + e0 + "',this)\"></label>" +
