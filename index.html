@@ -15059,6 +15059,68 @@ body.uim #driversWorkspace .inboxTabs{flex-wrap:wrap}
 body.uim #driversWorkspace .inboxTab{flex-wrap:wrap;max-width:100%}
 body.uim #driversWorkspace .inboxTab .hUaNote{white-space:normal;text-align:left}
 @container fleet (max-width:600px){body.uim #driversWorkspace .inboxTab .inboxNote{flex:1 1 100%;margin-left:0}}
+
+/* ---------- a8f (owner 2026-12-05): the Finance page - tabs as on Drivers (measured there), one read-only list ---------- */
+body.uim #u-fin .finTabs{display:flex;flex-wrap:wrap;align-items:center;gap:6px 17px;margin:4px 0 15px;padding:0;border-bottom:1px solid #bcc9b3}
+body.uim #u-fin .finTab{display:flex;flex-wrap:wrap;align-items:center;gap:7px;min-height:38px;max-width:100%;margin:0;padding:9px 4px;border:0;border-bottom:3px solid transparent;border-radius:0;background:none;color:var(--u-text);font:inherit;font-size:14px;font-weight:400;text-align:left;cursor:pointer}
+body.uim #u-fin .finTab[aria-pressed=true]{border-bottom-color:#315e54;font-weight:700}
+body.uim #u-fin .finTab:focus-visible{outline:2px solid #38655e;outline-offset:2px}
+body.uim #u-fin .finTab svg{flex:none;width:15px;height:15px}
+body.uim #u-fin .finTab b{font-size:11.1px;font-weight:650;border-radius:10px;padding:1px 6px;background:#e1e9de;color:var(--u-green)}
+body.uim #u-fin .finCos{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+body.uim #u-fin .finCoChip{display:inline-flex;align-items:baseline;gap:6px;padding:4px 10px;border:1px solid var(--u-line);border-radius:6px;background:var(--u-inner);color:var(--u-text);font-size:12.5px;font-variant-numeric:tabular-nums}
+body.uim #u-fin .finCoChip b{font-weight:650;font-size:11.5px;letter-spacing:.02em;color:var(--u-muted)}
+body.uim #u-fin .finCoChip.finCoBad{border-color:var(--u-bad);color:var(--u-bad)}
+body.uim #u-fin .finTool{border-top:2px solid #31544c;margin-bottom:8px;padding-block:12px;gap:10px}
+body.uim #u-fin .finTool .u-count{margin-inline-start:auto}
+body.uim #u-fin .finTable{border:1px solid var(--u-line);border-radius:7px;background:var(--u-panel);overflow:hidden}
+body.uim #u-fin .finHead,body.uim #u-fin .finRow{display:grid;grid-template-columns:minmax(74px,.55fr) minmax(150px,1.5fr) minmax(104px,.8fr) minmax(170px,1.7fr) minmax(80px,.6fr) minmax(120px,1.2fr);gap:8px 14px;align-items:center;padding:10px 14px}
+body.uim #u-fin .finHead{background:var(--u-inner);color:var(--u-muted);font-size:11px;padding-block:8px;border-bottom:1px solid var(--u-line)}
+body.uim #u-fin .finRow{border-top:1px solid var(--u-line);font-size:13px;color:var(--u-text);min-width:0}
+body.uim #u-fin .finHead+.finRow{border-top:0}
+body.uim #u-fin .finRow>span{min-width:0;overflow-wrap:anywhere}
+body.uim #u-fin .finRow small{display:block;margin-top:2px;font-size:11px;line-height:1.4;color:var(--u-muted)}
+body.uim #u-fin .finCo b{display:inline-block;padding:2px 8px;border-radius:4px;background:#e1e9de;color:var(--u-green);font-size:11px;font-weight:650;letter-spacing:.02em}
+body.uim #u-fin .finOrd strong{font-weight:650}
+body.uim #u-fin .finDay,body.uim #u-fin .finAmt{font-variant-numeric:tabular-nums}
+body.uim #u-fin .finAmt{text-align:end}
+body.uim #u-fin .finHead>span:nth-child(5){text-align:end}
+body.uim #u-fin .finMark,body.uim #u-fin .finExpl{display:inline-block;margin:0 0 2px;padding:2px 7px;border-radius:4px;background:var(--u-warm-bg);color:var(--u-warm);font-size:10.8px}
+@media (max-width:820px){
+body.uim #u-fin .finHead{display:none}
+body.uim #u-fin .finRow{grid-template-columns:auto 1fr auto;grid-template-areas:"co ord amt" "day who who" "flag flag flag";gap:6px 12px}
+body.uim #u-fin .finCo{grid-area:co}
+body.uim #u-fin .finOrd{grid-area:ord}
+body.uim #u-fin .finAmt{grid-area:amt}
+body.uim #u-fin .finDay{grid-area:day}
+body.uim #u-fin .finWho{grid-area:who}
+body.uim #u-fin .finFlag{grid-area:flag}
+body.uim #u-fin .finFlag:empty{display:none}
+}
+:root[data-theme="dark"] body.uim #u-fin .finTabs{border-bottom-color:#4b5d51}
+:root[data-theme="dark"] body.uim #u-fin .finTab[aria-pressed=true]{border-bottom-color:#acd0c8}
+:root[data-theme="dark"] body.uim #u-fin .finTab:focus-visible{outline-color:#a7cbc6}
+:root[data-theme="dark"] body.uim #u-fin .finTab b{background:#222824}
+:root[data-theme="dark"] body.uim #u-fin .finCo b{background:#222824}
+:root[data-theme="dark"] body.uim #u-fin .finTool{border-top-color:#6f9d92}
+/* a8f2: the manager's "გაგზავნილია" and its confirmation window */
+body.uim #u-fin .finAct{text-align:end}
+body.uim #u-fin .finSent{min-height:32px;padding:4px 12px;font-size:12.5px;white-space:nowrap}
+body.uim #u-fin .finWho .finExpl,body.uim #u-fin .finWho .finMark{display:inline-block;margin-top:4px;max-width:100%;box-sizing:border-box;white-space:normal}
+body.uim #u-fn-sent{width:min(470px,calc(100vw - 32px));margin:auto;padding:20px 22px 18px;border:1px solid var(--u-editor-line);border-top:3px solid var(--u-green);border-radius:8px;background:var(--u-panel);color:var(--u-text);box-shadow:0 18px 50px rgba(20,30,24,.32)}
+body.uim #u-fn-sent::backdrop{background:rgba(26,36,30,.46)}
+body.uim #u-fn-sent:not([open]){display:none}
+body.uim #u-fn-sent h3{margin:0 0 8px;font-size:16px;font-weight:650;color:var(--u-text)}
+body.uim #u-fn-sent p{margin:0 0 10px;font-size:13.5px;line-height:1.55;color:var(--u-text);overflow-wrap:anywhere}
+body.uim #u-fn-sent p.hArchNote{margin:0 0 16px;font-size:12.5px;line-height:1.6;color:var(--u-muted)}
+body.uim #u-fn-sent .hFinDrv{color:var(--u-muted);font-size:12.5px}
+body.uim #u-fn-sent .hGuardActs{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
+body.uim #u-fn-sent .hGuardActs .u-btn{min-height:40px}
+@media (max-width:820px){
+body.uim #u-fin .finRow{grid-template-areas:"co ord amt" "day who who" "act act act"}
+body.uim #u-fin .finAct{grid-area:act;text-align:start}
+body.uim #u-fin .finAct:empty{display:none}
+}
 </style>
 <!-- Geography: 2017 US Census boundaries via us-atlas 3.0.1, https://github.com/topojson/us-atlas. Lakes and rivers: Natural Earth, public domain, https://www.naturalearthdata.com.
 Copyright 2013-2019 Michael Bostock
@@ -15660,6 +15722,7 @@ var NAV = [
   { k: 'calendar', l: 'კალენდარი', i: 'calendar-days' },
   { k: 'drivers', l: 'მძღოლები', i: 'truck' },
   { k: 'shifts', l: 'ცვლები', i: 'calendar-check-2', badge: true },
+  { k: 'fin', l: 'ფინანსები', i: 'receipt' },   /* DOS-ATLAS-MGMT-20261203 a8f */
   { k: 'gross', l: 'GROSS', i: 'chart', sub: [['gross', 'GROSS'], ['analysis', 'ანალიზი'], ['leaderboard', 'რეიტინგი'], ['paymix', 'გადახდის მეთოდები'], ['mgsummary', 'SD-ის შეჯამება']] },
   { k: 'finance', l: 'ფინანსები', i: 'receipt', sub: [['finance', 'მიმოხილვა'], ['mgchecks', 'ჩეკები'], ['receivables', 'ინვოისები და მისაღები'], ['payroll', 'მძღოლების ანგარიშსწორება'], ['disppay', 'დისპეჩერების ანაზღაურება'], ['expenses', 'ხარჯები']] },
   { k: 'mgwork', l: 'ოპერაციები', i: 'route', sub: [['mgwork', 'დღის გეგმა'], ['liveboard', 'ცოცხალი დაფა'], ['liveloads', 'ტვირთები'], ['coverage', 'მიმაგრება და დასვენება'], ['exceptions', 'სხვა საკითხები'], ['mghome', 'საკითხების მიმოხილვა'], ['closes', 'ახსნები და დახურვები — ძველი ხედი'], ['drvstats', 'მძღოლების სტატისტიკა და გადაბარება'], ['dispatchers', 'დისპეჩერების წვდომა']] }
@@ -20037,6 +20100,214 @@ var FN_CONTRACT = [
   ['მძღოლების / დისპეჩერების გასაცემი', 'შესაბამის გვერდზე, არსებული ფორმულით', '—', 'მძღოლი: კვირა (აღებით ან ჩაბარებით); დისპეჩერი: 28-დღიანი პერიოდი', 'არჩეული კომპანია; განაკვეთები საერთოა', 'driver_name / dispatcher_name', 'წინასწარი გამოთვლა; პერიოდის ჩანაწერი არ ინახება'],
   ['ხარჯები', 'company_expenses (გეგმა)', 'აქტიური', 'თვიური თანხა', 'ყველა კომპანია ერთად', 'კატეგორია', 'გეგმაა, არა გადახდა']
 ];
+/* DOS-ATLAS-MGMT-20261203 a8f2 (owner 2026-12-05, second decision) · management page "ფინანსები" with ONE tab: "გასაგზავნი ინვოისები".
+   ONE action: "გაგზავნილია" - a manager records that a load's invoice was already sent outside Super Dispatch (server function
+   mgmt_invoice_sent_confirm_v1, file server/80; the button is hidden where that change is not installed). It sends nothing and
+   marks no payment. The list itself is read again after every background refresh of the app (the 3-minute timer and the
+   "a load changed" signal of the Super Dispatch webhooks), so a load whose invoice Super Dispatch reports as sent leaves the open
+   list by itself. The rows are the invoice rows of the existing server list public.mgmt_doc_obligations_v2 (the same eligibility as the
+   invoice gate of the dispatcher's close screen: delivered since the document cut-off, invoice needed by payment terms, customer not on
+   the no-paper list, no recorded exemption, and NO Super Dispatch invoice-send stamp), read once per company the manager may see.
+   A load leaves the list by itself when Super Dispatch reports the invoice as sent (or a recorded exemption exists). A company whose list could not be read is shown as NOT READ, never as
+   empty. The older finance screens stay where they were (not in the menu). */
+var FN = { by: {}, at: 0, loading: null, email: null, co: 'ALL', q: '', tab: 'invoices', act: null, noAct: null, probe: null, autoT: null, again: '', gone: {} };
+var FN_FLOOR = 15000;   /* at most one automatic list read in 15 s; the last request is always honoured */
+function fnReset() { FN.by = {}; FN.at = 0; FN.loading = null; FN.email = USER ? USER.email : null; FN.act = null; FN.noAct = null; FN.probe = null; FN.again = ''; FN.gone = {}; if (FN.autoT) { clearTimeout(FN.autoT); FN.autoT = null; } }
+function fnLoad(force) {
+  if (!uiActive() || !uReady()) return Promise.resolve();
+  if (FN.email !== USER.email) fnReset();
+  if (FN.loading) return FN.loading;
+  if (!force && FN.at && Date.now() - FN.at < FN_FLOOR) return Promise.resolve();
+  fnProbe();
+  var email = USER.email, cos = (U.cos || []).slice(), res = [];
+  var one = function (c) {
+    var t0 = Date.now();
+    return Promise.resolve().then(function () { return sb.rpc('mgmt_doc_obligations_v2', { p_company_id: c.company_id }); }).then(function (r) {
+      if (r && r.error) throw r.error;
+      return { ok: true, t0: t0, ms: Date.now() - t0, rows: ((r && r.data) || []).filter(function (x) { return x && x.kind === 'invoice'; }) };
+    }).catch(function (e) { var c2 = (e && e.cause) || e; return { ok: false, ms: Date.now() - t0, missing: uMissing(c2) || uMissing(e), err: uErr(c2) }; });
+  };
+  /* one company after another: the list is a heavy read, never three at once */
+  FN.loading = cos.reduce(function (p, c) { return p.then(function () { return one(c); }).then(function (r) { res.push(r); }); }, Promise.resolve()).then(function () {
+    if (!USER || USER.email !== email) return;
+    var by = {};
+    cos.forEach(function (c, i) {
+      var r = res[i], prev = FN.by[c.company_id]; r.code = c.code; r.at = Date.now();
+      /* a re-read that failed keeps what was read before, marked as old - it does not turn the company into "nothing to send" */
+      by[c.company_id] = !r.ok && prev && prev.ok ? { ok: true, rows: prev.rows, code: c.code, at: prev.at, stale: r.err || 'შეცდომა' } : r;
+    });
+    /* a load confirmed here stays out of the list until a read that STARTED after the confirmation has answered for its company */
+    Object.keys(FN.gone).forEach(function (k) { var b = by[k.split('|')[0]]; if (b && b.ok && !b.stale && b.t0 > FN.gone[k]) delete FN.gone[k]; });
+    FN.by = by; FN.at = Date.now();
+  }).then(function () { FN.loading = null; }, function (e) { FN.loading = null; console.error(e); }).then(function () {
+    var again = FN.again; FN.again = '';
+    if (again === 'now') return fnLoad(true).then(fnRepaint);
+    if (again) fnAuto();
+  });
+  return FN.loading;
+}
+function fnDays(day) { var t = Date.parse(String(day || '') + 'T00:00:00Z'); return isFinite(t) ? Math.max(0, Math.floor((Date.now() - t) / 864e5)) : null; }
+function fnExplained(r) { var rec = Array.isArray(r.recipients) ? r.recipients : []; return rec.length > 0 && rec.every(function (x) { return x.state === 'explained' || x.state === 'gate_explained'; }); }
+function fnWho(r) {
+  var rec = Array.isArray(r.recipients) ? r.recipients : [], fu = rec.filter(function (x) { return (x.via || []).indexOf('follow_up') >= 0; });
+  if (fu.length) return { t: fu.map(function (x) { return x.dispatcher; }).join(', '), s: 'მენეჯმენტმა გადააბარა' };
+  if (rec.length) return { t: rec.map(function (x) { return x.dispatcher; }).join(', '), s: r.booking_dispatcher ? 'დაჯავშნა' : 'ჯავშანი დაუდგენელია — ტვირთი მის სიაშია' };
+  if (r.booking_dispatcher) return { t: r.booking_dispatcher, s: r.category === 'management_booker' ? 'მენეჯმენტის ანგარიში — დისპეჩერს არ ეკითხება' : 'ანგარიში გამორთულია — არავის ეკითხება' };
+  return { t: 'დაუდგენელია', s: 'ვინ დაჯავშნა, არ არის ჩაწერილი — არავის ეკითხება' };
+}
+function fnModel() {
+  var cos = (U.cos || []), rows = [], bad = [], missing = [], stale = [], unread = 0;
+  cos.forEach(function (c) {
+    var b = FN.by[c.company_id];
+    if (!b) { unread++; return; }
+    if (!b.ok) { (b.missing ? missing : bad).push({ co: c.company_id, code: c.code, err: b.err }); return; }
+    if (b.stale) stale.push({ co: c.company_id, code: c.code, at: b.at, err: b.stale });
+    b.rows.forEach(function (r) { if (FN.gone[c.company_id + '|' + r.order_number]) return; rows.push({ id: c.company_id + '|' + r.order_number, co: c.company_id, code: c.code, ord: String(r.order_number || ''), day: r.due_or_delivered || '', days: fnDays(r.due_or_delivered), who: fnWho(r), drv: r.driver_name || '', gross: r.gross, mark: !!r.app_mark_only, expl: fnExplained(r) }); });
+  });
+  rows.sort(function (a, b) { return a.day < b.day ? -1 : a.day > b.day ? 1 : a.code < b.code ? -1 : a.code > b.code ? 1 : a.ord < b.ord ? -1 : a.ord > b.ord ? 1 : 0; });   /* oldest first */
+  var per = {}; rows.forEach(function (r) { per[r.co] = (per[r.co] || 0) + 1; });
+  return { cos: cos, rows: rows, per: per, bad: bad, missing: missing, stale: stale, unread: unread, complete: !bad.length && !missing.length && !unread && !stale.length };
+}
+function fnShown(M) {
+  var q = FN.q.replace(/\s+/g, ' ').trim().toLowerCase();
+  return M.rows.filter(function (r) { return (FN.co === 'ALL' || r.co === FN.co) && (!q || (r.ord + ' ' + r.code + ' ' + r.who.t + ' ' + r.drv).toLowerCase().indexOf(q) >= 0); });
+}
+function fnRowsHtml(list) {
+  return list.map(function (r) {
+    return '<div class="finRow" role="row" data-u-fn-row="' + h(r.id) + '"><span class="finCo" role="cell"><b>' + h(r.code) + '</b></span>' +
+      '<span class="finOrd" role="cell"><strong>' + h(r.ord) + '</strong>' + (r.drv ? '<small>' + h(r.drv) + '</small>' : '') + '</span>' +
+      '<span class="finDay" role="cell">' + h(r.day ? uDayShort(r.day) : '—') + (r.days != null ? '<small>' + r.days + ' დღის წინ</small>' : '') + '</span>' +
+      '<span class="finWho" role="cell">' + h(r.who.t) + '<small>' + h(r.who.s) + '</small>' +
+        (r.expl ? '<small class="finExpl" title="ამ ცვლაზე დისპეჩერის ახსნა დამტკიცებულია, ამიტომ დღეს მას ეს ინვოისი არ აჩერებს. ინვოისი მაინც გასაგზავნია.">ახსნა დამტკიცებულია ამ ცვლაზე — ინვოისი მაინც გასაგზავნია</small>' : '') +
+        (r.mark ? '<small class="finMark" title="აპში ვიღაცამ მონიშნა „გაგზავნილია“ ძველი ღილაკით. ეს მონიშვნა გაგზავნის დასტური არ არის — Super Dispatch-ში გაგზავნა არ ჩანს.">აპში მონიშნულია — SD-ში არ ჩანს</small>' : '') + '</span>' +
+      '<span class="finAmt" role="cell">' + (r.gross != null && isFinite(Number(r.gross)) ? h(money(Number(r.gross))) : '—') + '</span>' +
+      '<span class="finAct" role="cell">' + (FN.noAct === false ? '<button type="button" class="u-btn finSent" data-u-fn-sent="' + h(r.id) + '"' + (FN.act && FN.act.busy ? ' disabled' : '') + ' title="ინვოისი უკვე გაგზავნილია სხვა გზით (მაგ. ელფოსტით) — ჩაიწეროს">გაგზავნილია</button>' : '') + '</span></div>';
+  }).join('');
+}
+function fnBodyHtml() {
+  var M = fnModel(), list = fnShown(M), first = !FN.at && !Object.keys(FN.by).length;
+  var tabs = '<nav class="finTabs" aria-label="ფინანსების ხედები"><button type="button" class="finTab" data-u-fn-tab="invoices" aria-pressed="true">' + ic('file-check-2') + ' გასაგზავნი ინვოისები <b id="u-fn-n">' + (first ? '…' : M.rows.length + (M.complete ? '' : '+?')) + '</b></button></nav>';
+  if (first) return tabs + '<div class="u-state" role="status" id="u-fn-loading">გასაგზავნი ინვოისების სია იტვირთება…</div>';
+  var notes = '';
+  if (M.missing.length) notes += '<div class="u-state u-err" role="alert" id="u-fn-missing">' + h(M.missing.map(function (x) { return x.code; }).join(', ')) + ' — ეს სია ბაზაში ჯერ არ არის ჩართული, ამიტომ ვერ ვაჩვენებთ. ეს არ ნიშნავს, რომ გასაგზავნი ინვოისი არ არის.</div>';
+  if (M.bad.length) notes += '<div class="u-state u-err" role="alert" id="u-fn-bad">' + h(M.bad.map(function (x) { return x.code; }).join(', ')) + ' — სია ვერ წაიკითხა (' + h(M.bad[0].err || 'შეცდომა') + '). ეს არ ნიშნავს, რომ გასაგზავნი ინვოისი არ არის. <button type="button" class="u-btn" data-u-fn-reload>' + ic('refresh') + 'ხელახლა ცდა</button></div>';
+  if (M.stale.length) notes += '<div class="u-state u-err" role="alert" id="u-fn-stale">' + h(M.stale.map(function (x) { return x.code + ' — ნაჩვენებია ' + uTzTime(x.at) + '-ის მონაცემი'; }).join('; ')) + ': ბოლო განახლება ვერ შესრულდა. <button type="button" class="u-btn" data-u-fn-reload>' + ic('refresh') + 'ხელახლა ცდა</button></div>';
+  if (M.unread) notes += '<div class="u-state" role="status" id="u-fn-unread">ზოგი კომპანიის სია ჯერ იტვირთება…</div>';
+  var chips = '<div class="finCos" id="u-fn-cos" aria-label="კომპანიების მიხედვით">' + M.cos.map(function (c) {
+    var b = FN.by[c.company_id], n = M.per[c.company_id] || 0;
+    return '<span class="finCoChip' + (b && !b.ok ? ' finCoBad' : '') + '" data-u-fn-co="' + h(c.company_id) + '"><b>' + h(c.code) + '</b> ' + (!b ? '…' : !b.ok ? 'ვერ წაიკითხა' : String(n)) + '</span>';
+  }).join('') + '</div>';
+  var tool = '<div class="u-toolbar finTool"><label class="u-search" for="u-fn-q">' + ic('search') + '<input id="u-fn-q" type="search" value="' + h(FN.q) + '" placeholder="მოძებნე ტვირთი" aria-label="მოძებნე ტვირთის ნომრით, დისპეჩერით ან მძღოლით"></label>' +
+    '<select id="u-fn-co" aria-label="რომელი კომპანიის ინვოისები ჩანს" style="max-width:190px"><option value="ALL">ყველა კომპანია</option>' + M.cos.map(function (c) { return '<option value="' + h(c.company_id) + '"' + (FN.co === c.company_id ? ' selected' : '') + '>' + h(c.code) + '</option>'; }).join('') + '</select>' +
+    '<button type="button" class="u-btn" data-u-fn-reload' + (FN.loading ? ' disabled' : '') + '>' + ic('refresh') + (FN.loading ? 'ახლდება…' : 'განახლება') + '</button>' +
+    '<span class="u-count" id="u-fn-count">' + (list.length === M.rows.length ? M.rows.length + ' ინვოისი' : list.length + ' / ' + M.rows.length + ' ინვოისი') + ' · განახლდა ' + h(uTzTime(FN.at)) + '</span></div>';
+  var table;
+  if (list.length) table = '<div class="finTable" role="table" aria-label="გასაგზავნი ინვოისები" id="u-fn-table"><div class="finHead" role="row"><span role="columnheader">კომპანია</span><span role="columnheader">ტვირთი</span><span role="columnheader">ჩაბარდა</span><span role="columnheader">ვისზეა</span><span role="columnheader">თანხა</span><span role="columnheader">ელფოსტით გაიგზავნა?</span></div>' + fnRowsHtml(list) + '</div>';
+  else if (M.rows.length) table = '<div class="u-empty" id="u-fn-none">' + ic('inbox') + '<strong>ამ ფილტრში ინვოისი არ არის</strong><p>შეცვალე ძიება ან კომპანია.</p></div>';
+  else if (M.complete) table = '<div class="u-empty" id="u-fn-empty">' + ic('inbox') + '<strong>გასაგზავნი ინვოისი არ არის</strong><p>ყველა კომპანიის სია წაკითხულია.</p></div>';
+  else table = '<div class="u-empty" id="u-fn-unknown">' + ic('inbox') + '<strong>სია სრულად ვერ წაიკითხა</strong><p>სანამ ყველა კომპანია არ წაიკითხება, ვერ ვიტყვით, რომ გასაგზავნი ინვოისი არ არის.</p></div>';
+  return tabs + notes + chips + tool + table +
+    '<p class="u-note" id="u-fn-note" style="margin-top:12px">ტვირთი სიიდან თვითონ ქრება, როცა Super Dispatch-ში მისი ინვოისი გაიგზავნება — არაფრის დაჭერა არ არის საჭირო. ' + (FN.noAct === false ? 'თუ ინვოისი სხვა გზით (მაგ. ელფოსტით) უკვე გაგზავნილია, დააჭირე „გაგზავნილია“: ეს მხოლოდ ჩანაწერია — ინვოისს არ აგზავნის და გადახდას არ ნიშნავს.' : '<span id="u-fn-noact">„გაგზავნილია“ ღილაკი აქ გამოჩნდება, როცა მისი ცვლილება ბაზაში დაყენდება.</span>') + ' სია იგივე წესით დგება, რითაც დისპეჩერს ეკითხება ინვოისი.</p>';
+}
+function fnRepaint(force) { var b = document.getElementById('u-fn-body'); if (!b || MTAB !== 'fin') return;
+  /* an automatic repaint never replaces the company list while it is open (focused): it comes back a moment later */
+  if (force !== true && selectOpen()) { if (!FN.lateT) FN.lateT = setTimeout(function () { FN.lateT = null; fnRepaint(); }, 1500); return; }
+  fnSentCheck(); var a = document.activeElement, q = a && a.id === 'u-fn-q' ? [a.selectionStart, a.selectionEnd] : null; b.innerHTML = fnBodyHtml(); if (q) { var i = document.getElementById('u-fn-q'); if (i) { i.focus({ preventScroll: true }); try { i.setSelectionRange(q[0], q[1]); } catch (e) {} } } }
+PAGES.fin = {
+  paint: function (view) {
+    var st = uStateHtml();
+    if (uReady()) fnLoad().then(function () { if (uiActive() && MTAB === 'fin') fnRepaint(); });
+    view.innerHTML = '<div class="u-page" id="u-fin"><div class="u-head"><div><h1>ფინანსები</h1><p class="u-sub">ყველა კომპანია ერთად · რა არის გასაკეთებელი</p></div></div>' + st +
+      '<div id="u-fn-body">' + (uReady() ? fnBodyHtml() : '') + '</div></div>';
+  },
+  editing: function () { return !!(FN.act && FN.act.busy); },
+  /* every background refresh of the app (the timer, the "a load changed" signal) and the top bar's own refresh read the list again */
+  refresh: function (manual, cur) { if (!cur) return; return manual ? fnLoad(true) : fnAuto(); },
+  click: function (e, el) {
+    var a;
+    if (el.closest('[data-u-fn-reload]')) { return fnLoad(true).then(function () { fnRepaint(true); }), fnRepaint(true); }
+    if ((a = el.closest('[data-u-fn-sent]'))) return fnSentAsk(a.getAttribute('data-u-fn-sent'), a);
+  },
+  change: function (e, el) { if (el.id === 'u-fn-co') { FN.co = el.value; try { el.blur(); } catch (x) {} fnRepaint(true); } },
+  input: function (e, el) { if (el.id === 'u-fn-q') { FN.q = el.value; fnRepaint(true); } }
+};
+
+/* ---------- a8f2: the list keeps itself current; "გაგზავნილია" ---------- */
+function fnAuto() {
+  if (!uiActive() || MTAB !== 'fin' || !uReady()) return Promise.resolve();
+  if (FN.loading) { if (!FN.again) FN.again = 'auto'; return FN.loading; }
+  var wait = FN.at + FN_FLOOR - Date.now();
+  if (wait > 0) { if (!FN.autoT) FN.autoT = setTimeout(function () { FN.autoT = null; if (uiActive() && MTAB === 'fin') fnLoad(true).then(fnRepaint); }, wait + 50); return Promise.resolve(); }
+  return fnLoad(true).then(fnRepaint);
+}
+/* is the server action there? asked once per sign-in by reading its (management-only) history table: missing table = not installed */
+function fnProbe() {
+  if (FN.noAct !== null || FN.probe) return FN.probe || Promise.resolve();
+  FN.probe = Promise.resolve().then(function () { return sb.from('invoice_manual_sent_audit_v1').select('id').limit(1); }).then(function (r) { FN.noAct = !!(r && r.error); }, function () { FN.noAct = true; })
+    .then(function () { FN.probe = null; if (MTAB === 'fin') fnRepaint(); });
+  return FN.probe;
+}
+function fnRow(id) { return fnModel().rows.filter(function (r) { return r.id === id; })[0] || null; }
+var FNA = { back: null, down: false };
+function fnSentOutside(d, e) { var r = d.getBoundingClientRect(); return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom; }
+function fnSentAsk(id, btn) { if (FN.act || FN.noAct !== false || !fnRow(id)) return; FN.act = { id: id, busy: false }; FNA.back = btn || null; fnSentPaint(); }
+function fnSentClose(focusBack) {
+  var d = document.getElementById('u-fn-sent'), id = FN.act && FN.act.id; FN.act = null; FNA.back = null; FNA.down = false;
+  if (d) { try { if (d.open) d.close(); } catch (e) {} d.remove(); }
+  if (focusBack && id) { var again = document.querySelector('#u-fin [data-u-fn-sent="' + (window.CSS && CSS.escape ? CSS.escape(id) : id) + '"]'); if (again) { try { again.focus({ preventScroll: true }); } catch (e2) {} } }
+}
+/* the load left the list while its window was open (Super Dispatch reported the invoice meanwhile): the window goes, nothing is recorded */
+function fnSentCheck() { if (FN.act && !FN.act.busy && !fnRow(FN.act.id)) { fnSentClose(false); feedback('ეს ტვირთი სიაში აღარ არის — მისი ინვოისი უკვე გაგზავნილად ჩანს. არაფერი ჩაწერილა.'); } }
+function fnSentPaint() {
+  var A = FN.act, d = document.getElementById('u-fn-sent'), r = A ? fnRow(A.id) : null;
+  if (!A || MTAB !== 'fin' || (!r && !A.busy)) { if (A || d) fnSentClose(false); return; }
+  if (!d) {
+    d = document.createElement('dialog'); d.id = 'u-fn-sent'; d.className = 'hGuard hFinSent'; d.setAttribute('aria-labelledby', 'u-fn-sent-t'); d.setAttribute('aria-describedby', 'u-fn-sent-p');
+    d.addEventListener('cancel', function (e) { e.preventDefault(); if (!(FN.act && FN.act.busy)) fnSentClose(true); });                 /* Escape = no change */
+    /* the browser closes a dialog by itself on a second Escape: while the save runs the window is put back; otherwise that is "no" */
+    d.addEventListener('close', function () { if (!d.isConnected) return; if (FN.act && FN.act.busy) { try { d.showModal(); } catch (e0) { d.setAttribute('open', ''); } } else if (FN.act) fnSentClose(true); });
+    d.addEventListener('keydown', function (e) { if (e.key === 'Escape') { e.stopPropagation(); if (FN.act && FN.act.busy) e.preventDefault(); } });
+    d.addEventListener('mousedown', function (e) { FNA.down = e.target === d && fnSentOutside(d, e); });
+    d.addEventListener('click', function (e) {
+      e.stopPropagation(); var b = e.target && e.target.closest ? e.target.closest('[data-u-fn-sentgo]') : null, busy = !!(FN.act && FN.act.busy);
+      if (b) { if (b.getAttribute('data-u-fn-sentgo') === 'yes') return fnSentDo(); if (!busy) fnSentClose(true); return; }
+      if (e.target === d && FNA.down && fnSentOutside(d, e) && !busy) fnSentClose(true);                                                   /* the shade: pressed and released outside */
+      FNA.down = false;
+    });
+    document.body.appendChild(d);
+  }
+  if (r) d.innerHTML = '<h3 id="u-fn-sent-t">ინვოისი უკვე გაგზავნილია?</h3>' +
+    '<p id="u-fn-sent-p">კომპანია: <strong id="u-fn-sent-co">' + h(r.code) + '</strong> · ტვირთი: <strong id="u-fn-sent-ord">' + h(r.ord) + '</strong>' + (r.drv ? ' <span class="hFinDrv">(' + h(r.drv) + ')</span>' : '') + '</p>' +
+    '<p class="hArchNote">დაადასტურე მხოლოდ მაშინ, თუ ამ ტვირთის ინვოისი ბროკერს უკვე გაეგზავნა (მაგალითად ელფოსტით). ეს ღილაკი ინვოისს არ აგზავნის და გადახდას არ ნიშნავს. დადასტურების შემდეგ ტვირთი ამ სიიდან გაქრება და დისპეჩერს ეს ინვოისი აღარ მოეთხოვება.</p>' +
+    '<div class="hGuardActs"><button type="button" class="u-btn" data-u-fn-sentgo="no"' + (A.busy ? ' disabled' : '') + '>არა, დარჩეს</button>' +
+      '<button type="button" class="u-btn u-primary" data-u-fn-sentgo="yes"' + (A.busy ? ' disabled' : '') + '>' + (A.busy ? 'ინახება…' : 'დიახ, გაგზავნილია') + '</button></div>';
+  if (!d.open) { try { d.showModal(); } catch (e4) { d.setAttribute('open', ''); } }
+  if (!A.busy) { var k = d.querySelector('[data-u-fn-sentgo="no"]'); if (k) { try { k.focus({ preventScroll: true }); } catch (e5) {} } }
+}
+function fnSentDo() {
+  var A = FN.act, r = A ? fnRow(A.id) : null; if (!A || A.busy) return;
+  if (!r) return fnSentCheck();
+  A.busy = true; fnSentPaint();
+  var label = r.code + ' · ' + r.ord, fresh = function () { if (FN.loading) { FN.again = 'now'; return FN.loading; } return fnLoad(true).then(fnRepaint); };
+  return Promise.resolve().then(function () { return sb.rpc('mgmt_invoice_sent_confirm_v1', { p_company_id: r.co, p_order_number: r.ord, p_note: null }); }).then(function (res) {
+    if (res && res.error) throw res.error;
+    var st = (res && res.data && res.data.status) || '';
+    if (st !== 'recorded' && st !== 'already_recorded' && st !== 'sd_already_sent') throw new Error('უცნობი პასუხი');
+    return st;
+  }).then(function (st) {
+    /* gone from the list now, and kept out until a list read that started after this moment has answered */
+    FN.gone[r.id] = Date.now(); var b = FN.by[r.co]; if (b && b.rows) b.rows = b.rows.filter(function (x) { return String(x.order_number) !== r.ord; });
+    A.busy = false; fnSentClose(false);
+    feedback(label + (st === 'recorded' ? ' — ჩაიწერა: ინვოისი გაგზავნილია.' : st === 'already_recorded' ? ' — უკვე ჩაწერილი იყო.' : ' — Super Dispatch-ში გაგზავნა უკვე ჩანს; ცალკე ჩანაწერი არ გაკეთებულა.'));
+    fnRepaint(true); return fresh();
+  }, function (e) {
+    var c = (e && e.cause) || e; console.error(e);
+    if (uMissing(c) || /permission denied for function/i.test(String((c && c.message) || ''))) FN.noAct = true;
+    A.busy = false; fnSentClose(true);
+    feedback(label + ' — ვერ შეინახა (' + uErr(c) + '). ტვირთი სიაში რჩება.', true);
+    fnRepaint(true); return fresh();   /* what is really stored is read again: a lost answer can follow a save that did happen */
+  });
+}
 PAGES.finance = {
   paint: function (view) {
     var ok = !!(typeof SYNC !== 'undefined' && SYNC.have && SYNC.co === COID()), code = (typeof COCODE === 'function' && COCODE()) || '', body;
