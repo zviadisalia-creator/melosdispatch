@@ -19775,7 +19775,7 @@ function clBodyHtml() {
     '<section class="agenda"><div class="aghead"><div class="dateblock"><span>' + Number(CL.sel.slice(8)) + '</span><div><small>' + h(clMonthName(Number(CL.sel.slice(5, 7)) - 1)) + (CL.sel === today ? ' · დღეს' : '') + '</small><h2>' + CL_DOW[dowN] + '</h2></div></div><button type="button" class="solid" id="u-cal-new" data-u-cl-new' + (can ? '' : ' disabled') + '>+ ჩანიშვნა</button></div>' +
       '<div class="agtoolbar"><label class="control" title="კალენდრის ჩანაწერები"><select id="u-cl-filter" class="hPlannerFilter" aria-label="კალენდრის ჩანაწერები">' + CL_FILTERS.map(function (o) { return '<option value="' + o[0] + '"' + ((CL.filter || 'all') === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></label><small>თბილისის დრო</small></div>' +
       (shown.map(clLineHtml).join('') || '<div class="hNoItems">' + (sel.length ? 'ამ ფილტრით ამ დღეს ჩანაწერი არ არის.' : 'ამ დღეს ჩანიშვნა არ გაქვს.') + '</div>') +
-      '<p class="hCalNote hOwn">შეხსენება აპის შიგნით ჩნდება, როცა აპი ღიაა. ფონური Push შეტყობინება და ავტომატური ვადები არ არსებობს. ბრაუზერის შეტყობინება: ' + (perm === 'granted' ? 'ნებადართულია.' : perm === 'denied' ? 'ბრაუზერში აკრძალულია.' : perm === 'unsupported' ? 'ეს ბრაუზერი არ უჭერს მხარს.' : '<button type="button" class="u-btn u-link" data-u-cl-perm>ჩართვა</button>') + '</p></section></div>';
+      '<p class="hCalNote hOwn">' + remAgendaNote() + 'ბრაუზერის შეტყობინება: ' + (perm === 'granted' ? 'ნებადართულია.' : perm === 'denied' ? 'ბრაუზერში აკრძალულია.' : perm === 'unsupported' ? 'ეს ბრაუზერი არ უჭერს მხარს.' : '<button type="button" class="u-btn u-link" data-u-cl-perm>ჩართვა</button>') + '</p></section></div>';
 }
 /* the form is the application's own form with its own fields, shown in a dialog as in the reference */
 function clDlgSync() {
@@ -19830,7 +19830,7 @@ function clFormHtml() {
     '<label class="u-field" for="u-cl-vis">ვინ ხედავს<select id="u-cl-vis">' + O([['private', 'მხოლოდ მე'], ['team', 'მენეჯმენტის გუნდი']], F.vis) + '</select></label>' +
     '<label class="u-field u-wide" for="u-cl-note">შენიშვნა<textarea class="u-input" id="u-cl-note" maxlength="2000">' + h(F.note) + '</textarea></label></div>' +
     (CL.err ? '<p class="u-err-text" role="alert">' + h(CL.err) + '</p>' : '') +
-    '<div class="u-editorfoot" style="max-width:860px"><span class="u-note">შეხსენება გამოჩნდება მხოლოდ მაშინ, როცა აპი ბრაუზერში ღიაა. დროის გარეშე ჩანიშვნას შეხსენება არ აქვს.</span><button type="button" class="u-btn" data-u-cl-cancel' + (CL.busy ? ' disabled' : '') + '>გაუქმება</button><button type="button" class="u-btn u-primary" data-u-cl-save' + (CL.busy ? ' disabled' : '') + '>' + (CL.busy ? 'ინახება…' : 'შენახვა') + '</button></div></div>';
+    '<div class="u-editorfoot" style="max-width:860px"><span class="u-note">' + remFormNote() + '</span><button type="button" class="u-btn" data-u-cl-cancel' + (CL.busy ? ' disabled' : '') + '>გაუქმება</button><button type="button" class="u-btn u-primary" data-u-cl-save' + (CL.busy ? ' disabled' : '') + '>' + (CL.busy ? 'ინახება…' : 'შენახვა') + '</button></div></div>';
 }
 /* DOS-ATLAS-MGMT-20261203 a7 (owner 2026-12-05) · a press on blank page space closes what is open; an unsaved edit is asked about first.
    One mechanism for Drivers (the opened profile), Dispatchers (the row's management line) and Calendar (the note dialog's shade).
@@ -19952,6 +19952,177 @@ document.addEventListener('click', function (e) {
   if (dn) { var sel = ''; try { sel = String(window.getSelection ? window.getSelection() : ''); } catch (x0) {} dn.moved = Math.abs(e.clientX - dn.x) > 6 || Math.abs(e.clientY - dn.y) > 6 || sel.length > 0; }
   try { if (MTAB === 'drivers') ugDrivers(e, t, dn); else if (MTAB === 'team') ugTeam(e, t, dn); else if (MTAB === 'calendar') ugCal(e, t, dn); } catch (x) { console.error(x); }
 }, true);
+
+/* DOS-ATLAS-MGMT-20261203 a8f2e · კალენდრის შეხსენებები (მფლობელი 2026-12-05 და 2026-12-06).
+   (1) ჩანიშვნები იკითხება აპის გახსნისთანავე და შემდეგ ყოველ 5 წუთში — შეხსენება აღარ ელოდება კალენდრის ან მძღოლების გვერდის გახსნას.
+   (2) თუ ბრაუზერში შეტყობინებები ნებადართულია და სერვერის ნაწილი დაყენებულია, ეს ბრაუზერი იწერს შეხსენებებს (Web Push): შეხსენება
+       მოდის მაშინაც, როცა აპის ყველა ჩანართი დახურულია (Chrome ჩართული უნდა იყოს; დახურული აპის დროს შეიძლება დაიგვიანოს).
+       ვის მიუვა: „მხოლოდ მე“ — მხოლოდ ავტორს; გუნდის ჩანიშვნა — ყველა მენეჯერს, ვინც ამ ჩანიშვნას ხედავს.
+   (3) მფლობელის პირობა 2026-12-06: მენეჯმენტის შეხსენება არასდროს უნდა მივიდეს ან გამოჩნდეს დისპეჩერთან. ამიტომ:
+       · გამოწერა ეკუთვნის იმ მენეჯმენტის ანგარიშს, რომელიც ამ ბრაუზერშია შესული, და სერვერზე მიბმულია ამ შესვლაზე (სესიაზე);
+       · გამოსვლისას — სესიის დასრულებამდე — ბრაუზერი უარს ამბობს გამოწერაზე, შლის ნიშანს, რომლის გარეშეც service worker არაფერს
+         აჩვენებს, და ხურავს უკვე ნაჩვენებ შეხსენებებს; იგივე ხდება შესვლის ეკრანზე და მაშინ, როცა შესული ანგარიში მენეჯმენტი არ არის;
+       · ეს შემოწმება სრულდება აპის გახსნისთანავე, შესვლა/გამოსვლის მომენტში და შემდეგ ყოველ 20 წამში (დაზღვევა). დისპეჩერის და
+         შესვლის ეკრანზე ის მხოლოდ ამ ბრაუზერის საკუთარ მონაცემს კითხულობს; ჩანიშვნებს არ კითხულობს და სერვერს მხოლოდ მაშინ
+         მიმართავს, თუ ბრაუზერში ძველი გამოწერა იპოვა — მის გასაუქმებლად.
+   სერვერის ნაწილის გარეშე (ცხრილი / ფუნქციები არ არის) ყველაფერი რჩება ისე, როგორც დღეს: შეხსენება მხოლოდ ღია აპში. */
+var REM = { push: 'unknown', busy: false, again: false, leaving: false, wait: 0, key: null, keyTry: 0, email: null, endpoint: null, sentAt: 0, timer: null };
+var REM_CACHE = 'dos-reminders', REM_MARK = '/__dos_reminder_owner';
+function remAgendaNote() {
+  return REM.push === 'on'
+    ? 'შეხსენება Chrome-ის შეტყობინებით მოვა მაშინაც, როცა აპი დახურულია (Chrome ჩართული უნდა იყოს). დახურული აპის დროს შეტყობინებამ შეიძლება დაიგვიანოს — ჩვეულებრივ რამდენიმე წუთით, ზოგჯერ 15 წუთამდე. „მხოლოდ მე“ ჩანიშვნისა — მხოლოდ ავტორთან; „მენეჯმენტის გუნდის“ ჩანიშვნისა — ყველა მენეჯერთან, ვინც ამ ჩანიშვნას ხედავს. გამოსვლის შემდეგ ამ ბრაუზერში შეხსენება აღარ მოვა. '
+    : 'შეხსენება აპის შიგნით ჩნდება, როცა აპი ღიაა. ფონური Push შეტყობინება და ავტომატური ვადები არ არსებობს. ';
+}
+function remFormNote() {
+  return REM.push === 'on'
+    ? 'შეხსენება მოვა მაშინაც, როცა აპი დახურულია (Chrome ჩართული უნდა იყოს); დახურული აპის დროს შეიძლება დაიგვიანოს — ჩვეულებრივ რამდენიმე წუთით, ზოგჯერ 15 წუთამდე. „მხოლოდ მე“ — მხოლოდ ავტორთან; „მენეჯმენტის გუნდი“ — ყველა მენეჯერთან, ვინც ამ ჩანიშვნას ხედავს. დროის გარეშე ჩანიშვნას შეხსენება არ აქვს.'
+    : 'შეხსენება გამოჩნდება მხოლოდ მაშინ, როცა აპი ბრაუზერში ღიაა. დროის გარეშე ჩანიშვნას შეხსენება არ აქვს.';
+}
+function remSavedNote(saved) {
+  if (!saved || !saved.due_time || saved.remind_min == null) return '';
+  if (REM.push !== 'on') return ' შეხსენება გამოჩნდება, თუ აპი ღია იქნება.';
+  return (saved.visibility === 'private' ? ' შეხსენება მოვა Chrome-ის შეტყობინებით, აპი დახურულიც რომ იყოს' : ' შეხსენება Chrome-ის შეტყობინებით მოვა ყველა მენეჯერთან, ვინც ამ ჩანიშვნას ხედავს — აპი დახურულიც რომ იყოს') + ' (დახურული აპის დროს შეიძლება რამდენიმე წუთით დაიგვიანოს).';
+}
+function remB64(buf) { var b = new Uint8Array(buf), s = '', i; for (i = 0; i < b.length; i++) s += String.fromCharCode(b[i]); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+function remBytes(str) { var p = String(str).replace(/-/g, '+').replace(/_/g, '/'), r, a, i; while (p.length % 4) p += '='; r = atob(p); a = new Uint8Array(r.length); for (i = 0; i < r.length; i++) a[i] = r.charCodeAt(i); return a; }
+function remSet(st) {
+  if (REM.push === st) return; REM.push = st;
+  try { if (typeof MTAB !== 'undefined' && MTAB === 'calendar' && uiActive() && !CL.form && !CL.busy && document.getElementById('u-cl-body')) clRepaint(); } catch (e) {}
+}
+/* ნიშანი: „ამ ბრაუზერში მენეჯმენტის ანგარიშია შესული“. მის გარეშე service worker შეხსენებას არ აჩვენებს. გვერდების ქეში ეს არ არის. */
+async function remMarkSet(email) {
+  /* ნიშანში წერია, სად ჰკითხოს service worker-მა სერვერს შეხსენების ჩვენებამდე (push_show_check_v1): მისამართი და საჯარო გასაღები —
+     იგივე, რასაც ეს გვერდი თვითონ იყენებს (config.js); საიდუმლო მასში არაფერია */
+  var cfg = window.DISPATCH_OS_CONFIG || {}; if (!cfg.url || !cfg.key) throw new Error('reminder mark: the site configuration is missing');
+  var c = await caches.open(REM_CACHE);
+  await c.put(REM_MARK, new Response(JSON.stringify({ email: email, at: Date.now(), url: String(cfg.url).replace(/\/+$/, ''), key: String(cfg.key) }), { headers: { 'Content-Type': 'application/json' } }));
+  if (!(await c.match(REM_MARK))) throw new Error('reminder mark was not kept');
+}
+async function remMarkClear() { try { if ('caches' in window) await caches.delete(REM_CACHE); } catch (e) { console.error(e); } }
+function remServerDrop(endpoint) { return sb.rpc('push_unsubscribe_v1', { p_endpoint: endpoint }); }
+/* ეს ბრაუზერი წყვეტს შეხსენებების ჩვენებას — დაუყოვნებლივ. რიგი: ჯერ ნიშანი (მის გარეშე არაფერი ჩანს), მერე უკვე ნაჩვენები შეხსენებები
+   (Windows-ის სიიდანაც), ბოლოს გამოწერა (სერვერს ეუბნება, სანამ შესვლა ჯერ არსებობს; გამოსვლის შემდეგ სერვერი თვითონ წყვეტს — სესია აღარ არის). */
+async function remGiveUp() {
+  REM.email = null; REM.endpoint = null; REM.sentAt = 0;
+  await remMarkClear();
+  try {
+    if (!('serviceWorker' in navigator)) return;
+    var reg = await navigator.serviceWorker.getRegistration(); if (!reg) return;
+    try { (await reg.getNotifications()).forEach(function (n) { try { n.close(); } catch (e) {} }); } catch (e) {}
+    var sub = reg.pushManager ? await reg.pushManager.getSubscription() : null;
+    if (sub) {
+      try { var gs = await sb.auth.getSession(); if (gs && gs.data && gs.data.session) await remServerDrop(sub.endpoint); } catch (e) {}
+      try { await sub.unsubscribe(); } catch (e) {}
+    }
+  } catch (e) { console.error(e); }
+}
+async function remPushSync() {
+  if (REM.leaving) return;
+  if (REM.busy) { REM.again = true; return; } REM.busy = true;
+  try {
+    if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) return remSet('unsupported');
+    var signed = typeof USER !== 'undefined' && USER, sub;
+    if (!signed || USER.role !== 'mgmt') {
+      /* ამ ბრაუზერში მენეჯმენტის ანგარიში არ არის შესული (შესვლის ეკრანი ან დისპეჩერი): აქ დარჩენილი ყველაფერი უქმდება */
+      var gs = await sb.auth.getSession(), ses = gs && gs.data && gs.data.session;
+      if (ses && !signed) { if (REM.wait++ < 40) setTimeout(remPushSync, 700); return; }   /* შესულია, აპი ჯერ იტვირთება: ვინ არის, ჯერ უცნობია */
+      await remGiveUp(); return remSet('off');
+    }
+    REM.wait = 0;
+    var who = USER.email, mine = function () { return !REM.leaving && typeof USER !== 'undefined' && USER && USER.role === 'mgmt' && USER.email === who; };
+    if (Notification.permission !== 'granted') { await remMarkClear(); return remSet(Notification.permission === 'denied' ? 'denied' : 'ask'); }
+    if (!REM.key) {
+      if (REM.keyTry && Date.now() - REM.keyTry < 3600000) return;           /* სერვერის ნაწილი არ არის (ან გასაღები ჯერ არ აქვს): ხელახლა — საათში ერთხელ */
+      REM.keyTry = Date.now();
+      var k = await sb.rpc('push_public_key_v1'); if (k.error || !k.data) return remSet('noserver');
+      REM.key = String(k.data);
+    }
+    var reg = await navigator.serviceWorker.register('dos-sw.js'); await navigator.serviceWorker.ready;
+    sub = await reg.pushManager.getSubscription();
+    if (sub && sub.options && sub.options.applicationServerKey && remB64(sub.options.applicationServerKey) !== REM.key) { try { await sub.unsubscribe(); } catch (e) {} sub = null; }
+    if (!mine()) return;
+    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: remBytes(REM.key) });
+    if (REM.email !== who || REM.endpoint !== sub.endpoint || Date.now() - REM.sentAt > 6 * 36e5) {
+      var s = await sb.rpc('push_subscribe_v1', { p_endpoint: sub.endpoint, p_p256dh: remB64(sub.getKey('p256dh')), p_auth: remB64(sub.getKey('auth')) });
+      if (s.error) { console.error(s.error); await remMarkClear(); return remSet('noserver'); }
+      REM.email = who; REM.endpoint = sub.endpoint; REM.sentAt = Date.now();
+    }
+    if (mine()) await remMarkSet(who);
+    if (!mine()) { if (!REM.leaving) await remGiveUp(); return remSet('off'); }
+    remSet('on');
+  } catch (e) { console.error(e); remSet('error'); }
+  finally { REM.busy = false; if (REM.again) { REM.again = false; setTimeout(remPushSync, 0); } }
+}
+function remTick() {
+  try {
+    remPushSync();
+    if (uiActive() && !TK.loading && (TK.state === 'unknown' || (TK.state === 'ok' && Date.now() - TK.at > 300000))) tkLoad();
+  } catch (e) { console.error(e); }
+}
+REM.timer = setInterval(remTick, 20000); setTimeout(remTick, 0); setTimeout(remTick, 2500);
+/* შესვლა / გამოსვლა: შემოწმება მაშინვე (20 წამს არ ელოდება); გამოსვლისას ამ გვერდზე ჩატვირთული ჩანიშვნებიც იშლება მეხსიერებიდან */
+try {
+  sb.auth.onAuthStateChange(function (ev) {
+    if (ev === 'SIGNED_OUT') { try { TK.rows = []; TK.state = 'unknown'; TK.at = 0; TK.shown = {}; } catch (e) {} setTimeout(remPushSync, 0); }
+    else if (ev === 'SIGNED_IN') { REM.wait = 0; setTimeout(remPushSync, 0); }
+  });
+} catch (e) { console.error(e); }
+/* გამოსვლა (გვერდის საერთო ფუნქცია signOutUser — ამ მოდულის გარეთაა, ამიტომ ეხვევა ისე, როგორც უკვე ეხვევა qrd-diana-003-ში):
+   ჯერ ეს ბრაუზერი ამბობს უარს შეხსენებებზე — სანამ შესვლა არსებობს და სერვერს შეუძლია უთხრას — მერე სრულდება არსებული გამოსვლა, უცვლელად.
+   სხვა გზით დასრულებულ შესვლას (წვდომის გამორთვა, სესიის დასრულება სხვაგან) იჭერს ზემოთ SIGNED_OUT და სერვერის მხარე. */
+try {
+  var remPrevSignOut = window.signOutUser;
+  if (typeof remPrevSignOut === 'function') window.signOutUser = async function () { REM.leaving = true; try { await remGiveUp(); } catch (e) { console.error(e); } return remPrevSignOut.apply(this, arguments); };
+} catch (e) { console.error(e); }
+/* ღია აპის შეხსენება (არსებული tkTick, სიტყვასიტყვით — ორი განსხვავებით):
+   · Windows-ის შეტყობინებას გვერდი თვითონ აღარ ქმნის (new Notification): ასეთი ჩანაწერი Windows-ის სიაში რჩება გვერდის დახურვის და
+     გამოსვლის შემდეგაც და ვეღარ იხურება. შეტყობინება ჩნდება მხოლოდ service worker-ის გავლით (იგივე tag — push-ის შეტყობინებას ცვლის,
+     არ აორმაგებს) და მხოლოდ მაშინ, როცა ეს ბრაუზერი შეხსენებებს იწერს; ასეთ ჩანაწერს გამოსვლა ხურავს (remGiveUp). აპის შიგნით
+     შეტყობინება (feedback) უცვლელია.
+   · სხვა ანგარიშისთვის ჩატვირთული ჩანიშვნა არასდროს გამოჩნდება (TK.email). */
+function remShow(body, tag) {
+  try {
+    if (REM.push !== 'on' || !('serviceWorker' in navigator)) return;
+    navigator.serviceWorker.getRegistration().then(function (reg) { if (reg && REM.push === 'on' && !REM.leaving && uiActive()) return reg.showNotification('Melos Dispatch · შეხსენება', { body: body, tag: tag, lang: 'ka' }); }).catch(function (e) { console.error(e); });
+  } catch (e) { console.error(e); }
+}
+function tkTick(fresh) {
+  try {
+    if (!uiActive() || TK.state !== 'ok' || TK.email !== USER.email) return;
+    var now = Date.now(), seen = tkSeen(), changed = false, dueNow = [];
+    TK.rows.forEach(function (t) {
+      if (t.status !== 'open' || !t.due_time || t.remind_min == null) return;
+      var due = tkDueMs(t), at = due - Number(t.remind_min) * 60000, k = t.id + '|' + at;
+      if (!isFinite(at) || now < at || now > due + 6 * 36e5 || seen[k]) return;
+      dueNow.push({ t: t, due: due, k: k });
+    });
+    if (!dueNow.length) return;
+    /* მფლობელი 2026-12-06: შეხსენება ჩანს მხოლოდ იმ ჩანიშვნებიდან, რომლებიც სერვერმა ამ ანგარიშს ახლახან (არაუმეტეს 15 წამის წინ) მისცა.
+       ანგარიშს, რომელიც მენეჯმენტი აღარ არის, სერვერი არაფერს უბრუნებს — ამიტომ არაფერი გამოჩნდება, გვერდის განახლებამდეც.
+       თუ წაკითხვა ვერ მოხერხდა, არაფერი ჩანს; შემდეგი ცდა — 30 წამში. */
+    if (now - TK.at > 15000) { if (fresh !== true) (TK.loading || tkLoad(true)).then(function () { tkTick(true); }, function () {}); return; }
+    dueNow.forEach(function (x) {
+      var t = x.t, due = x.due;
+      seen[x.k] = now; changed = true; TK.shown[t.id] = { at: now, due: due };
+      remShow(t.title + ' · ' + uTzTime(due), 'uim-task:' + t.id);
+      feedback('შეხსენება: ' + t.title + ' · ' + uTzTime(due) + ' (თბილისის დრო)');
+    });
+    if (changed) { var keys = Object.keys(seen); if (keys.length > 400) keys.sort(function (a, b) { return seen[a] - seen[b]; }).slice(0, keys.length - 300).forEach(function (k) { delete seen[k]; }); try { localStorage.setItem(tkSeenKey(), JSON.stringify(seen)); } catch (e) {} if (MTAB === 'calendar') render(); }
+  } catch (e) { console.error(e); }
+}
+/* შენახვის შემდეგი შეტყობინება ამბობს, როგორ მოვა შეხსენება (დანარჩენი — არსებული clSave, სიტყვასიტყვით) */
+async function clSave() {
+  var F = CL.form; if (!F || CL.busy) return; clReadForm(); CL.err = '';
+  if (!F.title.trim()) { CL.err = 'ჩაწერე ჩანიშვნის დასახელება.'; clRepaint(); var t = document.getElementById('u-cl-title'); if (t) t.focus(); return; }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(F.date)) { CL.err = 'აირჩიე თარიღი.'; return clRepaint(); }
+  if (F.time && !/^\d{2}:\d{2}/.test(F.time)) { CL.err = 'დრო არასწორია.'; return clRepaint(); }
+  CL.busy = true; clRepaint();
+  try {
+    var saved = await tkSave(F.id, { title: F.title.trim(), note: F.note.trim() || null, due_day: F.date, due_time: F.time ? F.time.slice(0, 5) : null, remind_min: F.time && F.rem !== '' ? Number(F.rem) : null, priority: F.pri, visibility: F.vis, kind: F.kind || 'task' });
+    CL.busy = false; CL.form = null; CL.sel = saved.due_day; CL.y = Number(saved.due_day.slice(0, 4)); CL.m = Number(saved.due_day.slice(5, 7)) - 1;
+    feedback('ჩანიშვნა შენახულია.' + remSavedNote(saved)); render();
+  } catch (e) { console.error(e); CL.busy = false; CL.err = 'ვერ შეინახა: ' + uErr(e); clRepaint(); }
+}
 PAGES.calendar = {
   editing: function () { return CL.busy; },
   refresh: function (manual, current) { return current || manual ? tkLoad(true) : null; },
