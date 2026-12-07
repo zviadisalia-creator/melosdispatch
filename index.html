@@ -17158,7 +17158,7 @@ function hmCard(x) {
       '<div class="sheetMast"><div class="sheetBrand"><span class="imprint">' + h(x.code) + '</span><span>' + h(uDay(workToday_())) + '</span></div>' +
         '<button type="button" class="sheetClose" data-u-unflip="' + h(x.id) + '" aria-label="დახურვა">×</button>' +
         '<div class="sheetHeading"><div class="sheetWho"><h2 class="sheetTitle">' + h(x.name) + '</h2><span class="driverState"><span class="age">' + h(time) + '</span><span class="statusWord">' + ic(icn) + h(word) + '</span></span></div>' +
-        '<dl class="weekLedger" aria-label="კვირის მაჩვენებლები"><div title="კვირის ორშაბათიდან დღემდე, აღების გეგმის თარიღით"><dt>მიმდინარე გროსი</dt><dd>' + h(money(x.wkGross)) + '</dd></div><div><dt>კვირის გეგმა</dt><dd>' + (d.target_gross != null ? h(money(Number(d.target_gross))) : '—') + '</dd></div></dl></div></div>' +
+        '<dl class="weekLedger" aria-label="კვირის მაჩვენებლები"><div title="ამ კვირაში (ორშაბათი–კვირა, ჩიკაგოს დროით) რეალურად აღებული ტვირთების გროსი — ფაქტობრივი აღების დროით. დაგეგმილი, ჯერ აუღებელი ტვირთი არ ითვლება."><dt>მიმდინარე გროსი</dt><dd>' + h(money(x.wkGross)) + '</dd></div><div><dt>კვირის გეგმა</dt><dd>' + (d.target_gross != null ? h(money(Number(d.target_gross))) : '—') + '</dd></div></dl></div></div>' +
       '<section class="locationSpread"><div class="placeMarks">' + mark(whereLbl, place, src, false) + (next ? mark(next[0], next[1], '', true) : '') + '</div>' + hmGeoPane(st, state, true) + '</section>' +
       '<div class="reportBody"><div class="reportFacts"><div><span class="fieldLabel">დისპეჩერი</span><strong>' + h(who) + '</strong></div><div class="trailerBlock"><span class="fieldLabel">მისაბმელი</span><strong class="capType">' + (cap ? cap + '-მანქანიანი' : 'ზომა უცნობია') + '</strong></div></div>' +
         hmLoadSum(load, loadLbl) +   /* a6: the card ends here (owner 2026-12-05) - the rest / repair reason stays on the Drivers page */
@@ -17489,6 +17489,52 @@ function hmMapInit() {
     if (!HM.mapTheme && typeof MutationObserver !== 'undefined') { HM.mapTheme = new MutationObserver(function () { var st2 = document.getElementById('u-hm-map'); if (st2) hmMapPaint(st2, false); }); HM.mapTheme.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] }); }
   }
   draw();
+}
+
+/* DOS-WKGROSS-20261207 (owner 2026-12-07): "მიმდინარე გროსი" counts a load in the week in which the driver ACTUALLY picked it up.
+   The day is the America/Chicago work day of the stored pickup time (loads.pickup_completed), anchored like workToday_ - the same
+   day the week's Monday is taken from. A load with no stored pickup time has no day here and is not counted, whatever its planned
+   date says. Only the week figures of hmDrivers (wkGross, wkN, wkCars) read this; the 30-day figure, the card's state and every
+   other date on the page are untouched. The later declaration of hmDrivers that follows is made by the builder from the live text
+   with this one call in place of puDay_ in the week filter. */
+var HM_WK_CHI = null;
+function hmWkDay_(l) {
+  var v = l ? l.pickup_completed : null, s, t;
+  if (v == null || v === '') return '';
+  s = String(v).slice(0, 10);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(String(v))) return s;                     /* a stored day carries no time: it is the day */
+  t = uMs(v);
+  if (!isFinite(t)) return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : '';
+  try {
+    HM_WK_CHI = HM_WK_CHI || new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago', year: 'numeric', month: '2-digit', day: '2-digit' });
+    return HM_WK_CHI.format(new Date(t - sett_('shift_anchor_hour', 0) * 36e5));
+  } catch (e) { console.error(e); return s; }
+}
+function hmDrivers() {
+  var today = workToday_(), mon = mondayOf(today) || today, sun = addDays_(mon, 6), d30 = addDays_(today, -30), out = [], now = Date.now(), gone = {}, pc = {};
+  (U.cos || []).forEach(function (c) {
+    var B = U.by[c.company_id], by = {}, base = B.homeLoads || B.loads, view = sdxHome_(c.company_id, base), byM = by;   /* status: view; money: base */
+    view.forEach(function (l) { if (l.is_canceled || !l.driver_name) return; (by[l.driver_name] = by[l.driver_name] || []).push(l); });
+    if (view !== base) { byM = {}; base.forEach(function (l) { if (l.is_canceled || !l.driver_name) return; (byM[l.driver_name] = byM[l.driver_name] || []).push(l); }); }
+    var names = {}; B.drivers.forEach(function (d) { names[d.name] = d; });
+    Object.keys(by).forEach(function (n) { if (!names[n] && by[n].some(function (l) { return l.status === 'picked_up' || l.status === 'new'; })) names[n] = { name: n, company_id: c.company_id, dispatcher_name: null, cap: null, active: true, _unreg: true }; });
+    Object.keys(names).forEach(function (n) {
+      var d = names[n], ls = by[n] || [], off = uOff(c.company_id, n, today), act = d.active !== false;
+      if ((d._unreg || !act) && uCurrentFor(d)) return;                       /* current in another company: not a second card */
+      if (!act) { var k = uNameKey(n); if (gone[k]) { gone[k].codes.push(c.code); return; } }
+      var picked = ls.filter(function (l) { return l.status === 'picked_up' && !l.delivery_completed; }), next = ls.filter(function (l) { return l.status === 'new'; });
+      var lastDel = null, lastPu = ''; ls.forEach(function (l) { var t = uMs(l.delivery_completed), p = puDay_(l); if (isFinite(t) && (!lastDel || t > lastDel.t)) lastDel = { t: t, l: l }; if (p && p > lastPu) lastPu = p; });
+      var kind = !act ? 'off' : off ? (uIsRepair(off) ? 'repair' : 'rest') : picked.length ? 'loaded' : next.length ? 'pickup' : (lastPu && lastPu >= d30) ? 'idle' : 'dormant';
+      var lm = byM[n] || [], wk = lm.filter(function (l) { var p = hmWkDay_(l); return p && p >= mon && p <= sun; }), m30 = lm.filter(function (l) { var p = puDay_(l); return p && p >= d30; });
+      var x = { id: c.company_id + '|' + n, co: c.company_id, code: c.code, codes: [c.code], name: n, d: d, kind: kind, off: off, picked: picked, next: next, lastDel: lastDel, lastPu: lastPu, idleMs: kind === 'idle' && lastDel ? now - lastDel.t : null,
+        owner: uOwner(c.company_id, n, today) || d.dispatcher_name || '', wkGross: wk.reduce(function (s, l) { return s + grossOf_(l); }, 0), wkN: wk.length, wkCars: wk.reduce(function (s, l) { return s + cars_(l); }, 0), g30: m30.reduce(function (s, l) { return s + grossOf_(l); }, 0), n30: m30.length };
+      if (!act) gone[uNameKey(n)] = x;
+      if (kind === 'idle' || kind === 'loaded' || kind === 'pickup') x.cov = hmCoverSafe(B, n, d, x, today, pc, ls);
+      out.push(x);
+    });
+  });
+  var rank = { idle: 0, loaded: 1, pickup: 1, repair: 4, rest: 5, dormant: 6, off: 7 };
+  return out.sort(function (a, b) { return rank[a.kind] - rank[b.kind] || (a.kind === 'idle' ? ((b.idleMs == null ? -1 : b.idleMs) - (a.idleMs == null ? -1 : a.idleMs)) : 0) || a.name.localeCompare(b.name, 'ka'); });
 }
 PAGES.overview = {
   ownReload: false,
@@ -18473,7 +18519,7 @@ function drEditorHtml(x) {
   var wk = '—'; try { var y = hmDrivers().filter(function (z) { return z.co === x.co && z.name === x.name; })[0]; if (y) wk = money(y.wkGross); } catch (e) {}
   var identity = '<div class="dpIdentity"><div class="dpId"><div class="dpSecHead"><h4>მძღოლის მონაცემები</h4></div><div class="dpAddress"><span>' + ic('map-pin') + '<span>მისამართი აპში არ ინახება</span></span>' +
       '<button type="button" class="dpIcon" disabled title="მისამართის ჩაწერა აპში ჯერ არ არის" aria-label="მისამართის შეცვლა — აპში ჯერ არ არის">' + ic('pencil') + '</button></div></div>' +
-    '<section class="dpEarnings" aria-label="მძღოლის გროსი"><dl class="dpMetrics"><div title="მიმდინარე კვირის ორშაბათიდან დღემდე, აღების გეგმის თარიღით"><dt>მიმდინარე კვირის გროსი</dt><dd>' + h(wk) + '</dd></div>' +
+    '<section class="dpEarnings" aria-label="მძღოლის გროსი"><dl class="dpMetrics"><div title="ამ კვირაში (ორშაბათი–კვირა, ჩიკაგოს დროით) რეალურად აღებული ტვირთების გროსი — ფაქტობრივი აღების დროით. დაგეგმილი, ჯერ აუღებელი ტვირთი არ ითვლება."><dt>მიმდინარე კვირის გროსი</dt><dd>' + h(wk) + '</dd></div>' +
       '<div title="აპში არ ითვლება"><dt>ჯამური გროსი</dt><dd>—</dd></div><div title="აპში არ ითვლება"><dt>საშუალო კვირაში</dt><dd>—</dd></div></dl><small class="dpBasis">ჯამური და საშუალო აპში არ ითვლება</small></section></div>';
   var bank = '<section class="dpBank"><div class="dpSecHead"><h4>რეკვიზიტები</h4><div><button type="button" class="dpIcon" disabled title="აპში ჯერ არ არის" aria-label="ნომრების ჩვენება — აპში ჯერ არ არის">' + ic('eye') + '</button><button type="button" class="dpEdit" disabled title="რეკვიზიტები აპში არ ინახება">' + ic('pencil') + ' შეცვლა</button></div></div>' +
     '<dl class="dpValues">' + ['ბანკი', 'Account name', 'Account number', 'Routing number', 'EIN', 'SSN'].map(function (t, i) { return '<div class="dpValue"><dt>' + t + '</dt><dd class="' + (i > 1 ? 'dpDigits ' : '') + 'dpBlank">—</dd></div>'; }).join('') + '</dl></section>';
