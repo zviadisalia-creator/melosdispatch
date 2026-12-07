@@ -924,6 +924,7 @@ function coverOf_(name, day){
 /* ვისი მძღოლია კონკრეტულ დღეს: დროებითი გადაბარება > მუდმივი მიმაგრება > (როსტერში არ არის) */
 function dispOfDriver_(name, day){
   var c=coverOf_(name,day); if(c) return c.dispatcher_name;
+  if(!driverActive_(name)) return null;   /* DOS-DRIVERMGMT-20261207 (მფლობელი 2026-12-07): გამორთული ჩანაწერის დისპეჩერი ახალს არაფერს იღებს — სერვერის წესის (pl_disp_of_driver_co) ანარეკლი */
   var p=permOf_(name); if(p) return p.dispatcher_name;
   return null;
 }
@@ -3229,7 +3230,7 @@ function myLoadCalls_(){
   },function(e){ console.error(e); MYCS=[]; MYCS_ERR=true; MYCS_LOADING=false; if(ROLE==='disp' && TAB==='profile') rProfile(); });
 }
 function rProfile(){
-  var L=myLoads_(), today=ymd_(new Date());
+  var L=myCredit_(), today=ymd_(new Date());   /* DOS-DRIVERMGMT-20261207 */
   var thisMon=mondayOf(today)||today;
   var W=[];
   for(var i=7;i>=0;i--){
@@ -3358,7 +3359,7 @@ async function saveDeadHead(enc, v){
   }catch(e){ console.error(e); toast('ვერ შეინახა'); }
 }
 function rWorklog(){
-  var L=myLoads_(); _did=0;
+  var L=myCredit_(); _did=0;   /* DOS-DRIVERMGMT-20261207 */
   var byW={}, waiting=0;
   L.forEach(function(l){
     var d=pickedDay_(l);
@@ -3647,6 +3648,20 @@ function mineWork_(l){
   return !!(l.driver_name && dispOfDriver_(l.driver_name)===MYD());
 }
 function myLoads_(){ return (LIVE||[]).filter(mineWork_); }
+/* DOS-DRIVERMGMT-20261207 (მფლობელი 2026-12-07) · მძღოლის მინიჭება ან გადაბარება ახალ დისპეჩერს უკვე ჩაბარებულ ტვირთებს უკუქცევით არ უთვლის.
+   mineWork_ უცვლელია (დაფა, გეგმა, ცვლის ბოლო და დოკუმენტების წესი მას ეყრდნობა). აქ მხოლოდ „ჩემი რიცხვებია“ — ნამუშევარი, პროფილი, ტვირთების ჯამი:
+   ჩაბარებული ტვირთი, რომელსაც დისპეჩერი არ უწერია, ჩემად აღარ ითვლება მხოლოდ იმიტომ, რომ მისი მძღოლი ახლა ჩემია. ჩემი სახელით ჩაწერილი და
+   ჩემ მიერ გეგმაში ხელით დამატებული ტვირთი — ძველებურად. მენეჯმენტის ხედი — ძველებურად (ყველაფერი).
+   და პირიქით: ტვირთი, რომელსაც ჩემი სახელი აწერია, ჩემს რიცხვებში რჩება მაშინაც, როცა მისი მძღოლის ჩანაწერი მერე გამოირთო (ღია ტვირთის წესი
+   ასეთ ტვირთს გეგმისა და დაფისთვის მიუნიჭებლად თვლის — უკვე გაკეთებული სამუშაო კი ამით არ იკარგება). */
+function mineCredit_(l){
+  if(!USER || isMgmtView()) return true;
+  if(l.dispatcher_name && l.dispatcher_name===MYD() && unasgOpen_(l) && l.driver_name && !driverActive_(l.driver_name)) return true;
+  if(!mineWork_(l)) return false;
+  if(l.dispatcher_name || planDrv_(l.order_number)) return true;
+  return !(l.delivery_completed || l.status==='delivered');
+}
+function myCredit_(){ return (LIVE||[]).filter(mineCredit_); }
 /* MCSR-006 B1 — same rule as close_gates_co: booked by me, or (booking unknown) my current work */
 /* DOS-DOCFOLLOWUP-20261202 f1 · მენეჯმენტს შეუძლია ცალკეული ჩეკის ან ინვოისის მიხედვა სხვა დისპეჩერს დაავალოს; ტვირთის ჯავშნის ჩანაწერი ამით
    არ იცვლება (მფლობელი 2026-12-02). ცხრილი doc_followup_v1 (company_id, order_number, kind = 'invoice' | 'check', dispatcher_name): ჩანაწერი
@@ -3994,7 +4009,7 @@ function rBoardLive(){
 }
 
 function rLive(){
-  var L=myLoads_();
+  var L=myCredit_();   /* DOS-DRIVERMGMT-20261207 */
   function GR(r){ return Number(r.gross != null ? r.gross : r.price) || 0; }
   var gross=L.reduce(function(s,r){ return s+GR(r); },0);
   var st={delivered:0,picked_up:0,new:0}; L.forEach(function(r){ if(st[r.status]!=null) st[r.status]++; });
@@ -15060,6 +15075,43 @@ body.uim #driversWorkspace .inboxTab{flex-wrap:wrap;max-width:100%}
 body.uim #driversWorkspace .inboxTab .hUaNote{white-space:normal;text-align:left}
 @container fleet (max-width:600px){body.uim #driversWorkspace .inboxTab .inboxNote{flex:1 1 100%;margin-left:0}}
 
+/* DOS-DRIVERMGMT-20261207 · unresolved drivers ("დასაკავშირებელი მძღოლები"). Management only; the live tokens only, so the dark theme follows. */
+body.uim #driversWorkspace .unInbox{margin:0 0 16px;padding:14px 16px;border:1px solid var(--u-editor-line);border-radius:6px;background:var(--u-panel)}
+body.uim #driversWorkspace .unInbox .dpSecHead{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin:0 0 10px}
+body.uim #driversWorkspace .unInbox h4{margin:0;font-size:13px;font-weight:650;color:var(--u-text)}
+body.uim #driversWorkspace .unInbox .dpSecHead small{font-size:11.5px;color:var(--u-muted);line-height:1.5}
+body.uim #driversWorkspace .unCards{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:10px}
+body.uim #driversWorkspace .unCard{display:grid;gap:8px;align-content:start;min-width:0;padding:12px 13px;border:1px solid var(--u-inner-line);border-radius:6px;background:var(--u-panel)}
+body.uim #driversWorkspace .unCard.unOpen{border-left:3px solid var(--u-warm)}
+body.uim #driversWorkspace .unHead{display:grid;gap:2px;min-width:0}
+body.uim #driversWorkspace .unName{font-size:14px;font-weight:700;color:var(--u-text);overflow-wrap:anywhere}
+body.uim #driversWorkspace .unHead small{font-size:11.5px;color:var(--u-muted);overflow-wrap:anywhere}
+body.uim #driversWorkspace .unHead .unFlag{justify-self:start;margin-top:3px;padding:2px 7px;border-radius:3px;background:var(--u-warm-bg);color:var(--u-warm);font-weight:550}
+body.uim #driversWorkspace .unCounts{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12.5px;color:var(--u-text)}
+body.uim #driversWorkspace .unCounts .unHot{color:var(--u-warm);font-weight:650}
+body.uim #driversWorkspace .unCounts .u-regorders{flex:1 1 100%;overflow-wrap:anywhere}
+body.uim #driversWorkspace .unEvid{font-size:11.5px;color:var(--u-muted);line-height:1.5}
+body.uim #driversWorkspace .unEvid ul{margin:3px 0 0;padding-left:16px}
+body.uim #driversWorkspace .unEvid li{margin:2px 0;overflow-wrap:anywhere}
+body.uim #driversWorkspace .unEvid b{color:var(--u-text);font-weight:600}
+body.uim #driversWorkspace .unNote{margin:0;font-size:11.5px;color:var(--u-warm);line-height:1.5}
+body.uim #driversWorkspace .unActs{display:flex;flex-wrap:wrap;gap:6px;margin-top:2px}
+body.uim #driversWorkspace .unActs .u-btn{flex:1 1 auto;min-height:36px;justify-content:center}
+body.uim #driversWorkspace .unActs.unAsk span{flex:1 1 100%;font-size:12px;color:var(--u-text);line-height:1.5}
+body.uim #driversWorkspace .unMore{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:12px 0 8px}
+body.uim #driversWorkspace .unMore small{font-size:11.5px;color:var(--u-muted)}
+body.uim #driversWorkspace .unGone{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+body.uim #driversWorkspace .unGone li{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px 12px;padding:8px 10px;border:1px solid var(--u-inner-line);border-radius:5px;background:var(--u-panel)}
+body.uim #driversWorkspace .unGone li b{font-size:13px;color:var(--u-text)}
+body.uim #driversWorkspace .unGone li small{display:block;font-size:11.5px;color:var(--u-muted);overflow-wrap:anywhere}
+body.uim #driversWorkspace .unState{margin:0 0 12px;font-size:12.5px;color:var(--u-muted)}
+@container fleet (max-width:600px){body.uim #driversWorkspace .unCards{grid-template-columns:minmax(0,1fr)}}
+@container fleet (max-width:600px){body.uim #driversWorkspace .unActs .u-btn{flex:1 1 100%;min-height:42px}}
+@container fleet (max-width:600px){body.uim #driversWorkspace .unGone li .u-btn{flex:1 1 100%;min-height:42px}}
+body.uim #driversWorkspace .unActs .u-btn.unQuiet{flex:0 1 auto;min-height:32px;margin-left:auto;color:var(--u-muted)}
+body.uim #driversWorkspace .unActs .unWhy{flex:1 1 100%;font-size:11px;color:var(--u-muted);text-align:right}
+body.uim #driversWorkspace .unWhat{margin:10px 0 2px;font-size:12.5px;line-height:1.55;color:var(--u-text)}
+@container fleet (max-width:600px){body.uim #driversWorkspace .unActs .u-btn.unQuiet{flex:1 1 100%;margin-left:0;min-height:42px}}
 /* ---------- a8f (owner 2026-12-05): the Finance page - tabs as on Drivers (measured there), one read-only list ---------- */
 body.uim #u-fin .finTabs{display:flex;flex-wrap:wrap;align-items:center;gap:6px 17px;margin:4px 0 15px;padding:0;border-bottom:1px solid #bcc9b3}
 body.uim #u-fin .finTab{display:flex;flex-wrap:wrap;align-items:center;gap:7px;min-height:38px;max-width:100%;margin:0;padding:9px 4px;border:0;border-bottom:3px solid transparent;border-radius:0;background:none;color:var(--u-text);font:inherit;font-size:14px;font-weight:400;text-align:left;cursor:pointer}
@@ -18467,7 +18519,7 @@ function drUaInboxHtml() {
   var G = drUaGroups(); if (!G.length) return '';
   return '<section class="hUaAll hOwn" id="u-dr-uaall" aria-label="მიუნიჭებელი მძღოლების ღია ტვირთები"><div class="dpSecHead"><h4>მიუნიჭებელი მძღოლების ღია ტვირთები · ' + G.length + '</h4><small>მხოლოდ მენეჯმენტს უჩანს. დისპეჩერს ანიჭებ სიაში, სვეტში „დისპეჩერი“; რეესტრში არმყოფ მძღოლს ჯერ ამატებ ან აკავშირებ.</small></div>' +
     G.map(function (g) { return '<div class="hUaRow" data-u-ua-row="' + h(g.name) + '"><div class="hUaWho"><b>' + h(g.name) + '</b><small>' + h(g.code) + (g.reg ? '' : ' · რეგისტრირებული არ არის') + '</small>' +
-      (g.q ? '<button type="button" class="u-btn u-link" data-u-dr-ua="' + h(g.q) + '">სიაში ნახვა →</button>' : '') + '</div><ul>' + g.loads.map(drUaLoad).join('') + '</ul></div>'; }).join('') + '</section>';
+      (g.q && g.reg ? '<button type="button" class="u-btn u-link" data-u-dr-ua="' + h(g.q) + '">სიაში ნახვა →</button>' : '') + '</div><ul>' + g.loads.map(drUaLoad).join('') + '</ul></div>'; }).join('') + '</section>';
 }
 function drUaClick(el) {
   var a = el.closest('[data-u-dr-ua]'); if (!a) return false; if (DR.busy) return true;
@@ -18548,9 +18600,9 @@ function drBodyHtml() {
   var L = drLists(), unreg = L.cur.filter(function (x) { return x.d._unreg; }).length, inbox = DR.tab === 'inbox', II = drInboxInfo(), UA = drUaGroups();
   var cvSection = function () { if (!(CV.form && CV.form.personal)) return cvSectionHtml(); var keep = CV.form; CV.form = null; try { return cvSectionHtml(); } finally { CV.form = keep; } };
   var tabs = '<nav class="inboxTabs" aria-label="მძღოლების ხედები"><button type="button" class="inboxTab" data-u-dr-tab="list" aria-pressed="' + !inbox + '">' + ic('steering-wheel') + ' მძღოლები</button>' +
-    '<button type="button" class="inboxTab" data-u-dr-tab="inbox" aria-pressed="' + inbox + '">' + ic('link') + ' დასაკავშირებელი მძღოლები <b id="u-dr-inbox-n">' + (II.err ? '!' : II.n) + '</b>' + (II.nod ? '<small class="inboxNote">დისპეჩერი მისანიჭებელია · ' + II.nod + '</small>' : '') + (UA.length ? '<small class="inboxNote hUaNote" id="u-dr-ua-n">ღია ტვირთები მიუნიჭებელზე · ' + UA.reduce(function (s, g) { return s + g.loads.length; }, 0) + '</small>' : '') + '</button></nav>';
-  var panels = (DR.add ? drAddHtml() : '') + (DR.link ? regLinkHtml() : '');
-  if (inbox) { var strip = regStripHtml(); return { n: L.cur.length, unreg: unreg, nh: L.hist.length, html: drPlainHtml(tabs + panels + '<section class="sdInbox">' + (strip || '<p class="sdEmpty">დასაკავშირებელი მძღოლი არ არის.</p>') + '</section>' + drUaInboxHtml()) }; }
+    '<button type="button" class="inboxTab" data-u-dr-tab="inbox" aria-pressed="' + inbox + '">' + ic('link') + ' დასაკავშირებელი მძღოლები <b id="u-dr-inbox-n">' + (II.err ? '!' : drInboxCount(II.n)) + '</b>' + (II.nod ? '<small class="inboxNote">დისპეჩერი მისანიჭებელია · ' + II.nod + '</small>' : '') + (UA.length ? '<small class="inboxNote hUaNote" id="u-dr-ua-n">ღია ტვირთები მიუნიჭებელზე · ' + UA.reduce(function (s, g) { return s + g.loads.length; }, 0) + '</small>' : '') + '</button></nav>';
+  var panels = (DR.add ? drAddHtml() : '') + (DR.link ? regLinkHtml() : '') + (DR.un ? drUnPanelHtml() : '');
+  if (inbox) { var strip = drInboxStrip(), cards = drInboxHtml(); return { n: L.cur.length, unreg: unreg, nh: L.hist.length, html: drPlainHtml(tabs + panels + cards + '<section class="sdInbox">' + (strip || (cards ? '' : '<p class="sdEmpty">დასაკავშირებელი მძღოლი არ არის.</p>')) + '</section>' + drUaInboxHtml()) }; }
   var head = '<div class="u-rowhead"><span>მძღოლი</span><span>კომპანია</span><span>დისპეჩერი</span><span>მისაბმელი</span><span>კვირის სამიზნე ($)</span><span>ჯალამბარი</span><span>პროფილი</span></div>';
   return { n: L.cur.length, unreg: unreg, nh: L.hist.length, html: drPlainHtml(tabs + panels + cvSection() +
     '<div class="u-registry">' + head + '<div id="u-dr-rows">' + (L.cur.length ? L.cur.map(drRowHtml).join('') : '<div class="u-empty" style="border-radius:0">' + ic('inbox') + '<strong>მიმდინარე მძღოლი ვერ მოიძებნა</strong><p>' + (L.hist.length ? 'ამ ფილტრში მხოლოდ გამორთული ჩანაწერებია — იხ. ქვემოთ.' : 'შეცვალე ძიება ან კომპანია.') + '</p></div>') + '</div></div>' +
@@ -18675,6 +18727,416 @@ function drArchDo() {
     DR.busy = false; drArchClose(false); feedback(x.name + ' — გამორთულია — ჩანაწერი ისტორიაში გადავიდა.'); drReadAll();
     if (DR.edit === id) { DR.edit = null; DR.draft = null; } if (DR.move && DR.move.id === id) DR.move = null; drRepaint();
   }, function (err) { console.error(err); DR.busy = false; drArchClose(true); drRepaint(); feedback(x.name + ' — ვერ შეინახა (' + uErr(err) + '). არაფერი შეცვლილა.', true); });
+}
+
+/* DOS-DRIVERMGMT-20261207 (owner decisions of 2026-12-07) · unresolved drivers on the Drivers page.
+   - The list "მძღოლები" holds registered drivers only: the later declaration of drRows (made by the builder from the live text)
+     no longer turns a name found on loads into a row. Nothing on a row can ask the database for a record that does not exist.
+   - "დასაკავშირებელი მძღოლები" shows ONE card per unresolved driver, as the server lists them (driver_inbox_v1): a driver id
+     without a driver record, or a name on loads without a driver id. Three actions:
+       ახალ მძღოლად რეგისტრაცია      active  -> the existing registration (driver_register_v2, or the hand-link confirmation
+                                               sd_pending_confirm_v1 where the company is linked by hand and the card has open loads)
+                                     former  -> driver_register_inactive_v1 (switched off, no dispatcher)
+       არსებულ მძღოლთან დაკავშირება  driver_link_person_v1 - only with the manager's explicit "this is the same person"
+       სიიდან ამოღება                driver_inbox_dismiss_v1 (a mark: who, when); "სიაში დაბრუნება" = driver_inbox_restore_v1
+     The existing strip stays for what it alone shows (a link to confirm, a driver id on a switched-off record, the notes); a
+     driver id that has a card is not listed there a second time.
+   - Nothing here names, links or merges anybody by itself: similar names and equal phone numbers are shown as hints to check.
+   Without the server part the page says so in this tab; the existing strip and every other screen work as before. */
+var DRV_LIST_REGISTERED_ONLY = true;
+var DRINB = { state: 'unknown', data: null, base: '', loading: false, err: '', older: false, gone: false, ask: null, busy: '', hooked: false };
+REG_MSG.name_required = 'ჩაწერე მძღოლის სახელი და გვარი.';
+REG_MSG.confirm_required = 'დაკავშირებამდე მონიშნე დადასტურება: „ეს იგივე ადამიანია“. არაფერი შეცვლილა.';
+REG_MSG.not_unresolved = 'ეს მძღოლი ამასობაში უკვე გადაწყდა (ან მისი ტვირთები შეიცვალა) — სია განახლდა. არაფერი შეცვლილა.';
+REG_MSG.has_open_loads = 'ამ მძღოლს ღია ტვირთი აქვს — სიიდან ვერ ამოიღება. ჯერ დაარეგისტრირე ან დაუკავშირე არსებულ მძღოლს.';
+REG_MSG.open_loads_need_active = 'ამ სახელზე ღია ტვირთია: დაკავშირება შეიძლება მხოლოდ ამავე კომპანიის მომუშავე მძღოლთან (ღია ტვირთი მის სახელზე გადავა). არაფერი შეცვლილა.';
+REG_MSG.inactive_has_dispatcher = 'ეს ჩანაწერი გამორთულია, მაგრამ დისპეჩერი ისევ უწერია. ასეთ ჩანაწერთან SD ნომრის დაკავშირება ჯერ გადაწყვეტილი არ არის — არაფერი შეცვლილა.';
+REG_MSG.name_conflict = 'ეს სახელი უკვე სხვა ადამიანის ჩანაწერია — არაფერი შეცვლილა.';
+REG_MSG.key_invalid = 'ბარათი ვერ ამოიცნო — სია განახლდა. არაფერი შეცვლილა.';
+function drInboxOn() { return DRINB.state === 'ok' && !!DRINB.data; }
+function drUnRpc(name, args) { return sb.rpc(name, args); }
+function drUnKey(it) { return it.company_id + '|' + it.kind + '|' + it.key; }
+function drInboxAll() { return drInboxOn() ? (DRINB.data.items || []).filter(function (it) { return uScopeIn(it.company_id); }) : []; }
+function drInboxFind(key) { return drInboxAll().filter(function (it) { return drUnKey(it) === key; })[0] || null; }
+/* shown as cards: not removed; "recent" = an open load, or a load inside the server's period (90 days) */
+function drInboxCards(older) { return drInboxAll().filter(function (it) { return it.state !== 'removed' && (older ? !it.recent : !!it.recent); }); }
+function drInboxGone() { return drInboxAll().filter(function (it) { return it.state === 'removed'; }); }
+function drInboxLoad(force) {
+  var base = U.loadedAt + ':' + U.sync + ':' + U.mut;
+  if (!uiActive() || !uReady() || DRINB.loading || (!force && DRINB.base === base && DRINB.state !== 'unknown')) return Promise.resolve();
+  DRINB.loading = true;
+  return Promise.resolve(drUnRpc('driver_inbox_v1')).then(function (r) {
+    DRINB.loading = false; DRINB.base = base;
+    if (r.error) { if (uMissing(r.error)) { DRINB.state = 'missing'; DRINB.data = null; } else { DRINB.state = DRINB.data ? 'ok' : 'error'; DRINB.err = uErr(r.error); } }
+    else { DRINB.state = 'ok'; DRINB.data = r.data || { items: [] }; DRINB.err = ''; }
+  }, function (e) { DRINB.loading = false; DRINB.err = uErr(e); if (!DRINB.data) DRINB.state = 'error'; })
+    .then(function () { if (uiActive() && MTAB === 'drivers' && !PAGES.drivers.editing() && !selectOpen()) drRepaint(); });
+}
+/* the page's own hooks, taken once: the list is read with the existing "SD state" read; this tab's own fields count as typing */
+var drRegLoad0 = regLoad, drUaClick0 = drUaClick, drRegInput0 = regInput, drRegChange0 = regChange, drReadAll0 = drReadAll;
+drReadAll = function () { drReadAll0(); drUnRead(); };
+regLoad = function (force) {
+  if (!DRINB.hooked && PAGES.drivers) { DRINB.hooked = true; var ed0 = PAGES.drivers.editing;
+    PAGES.drivers.editing = function () { return ed0() || !!DRINB.busy || !!(DR.un && DR.un.busy) || !!(document.activeElement && /^u-un-(name|q|tgt)$/.test(document.activeElement.id)); }; }
+  drInboxLoad(force); return drRegLoad0(force);
+};
+drUaClick = function (el) { return drUnClick(el) || drUaClick0(el); };
+regInput = function (e, el) { if (el.id === 'u-un-q') { drUnRead(); drRepaint(); var q = document.getElementById('u-un-q'); if (q) { try { q.focus(); q.setSelectionRange(q.value.length, q.value.length); } catch (x) {} } return true; } if (/^u-un-/.test(el.id || '')) { drUnRead(); return true; } return drRegInput0(e, el); };
+regChange = function (e, el) { if (/^u-un-/.test(el.id || '')) { drUnRead(); return true; } return drRegChange0(e, el); };
+/* the existing strip without the driver ids that have a card */
+function drInboxStrip() {
+  if (!drInboxOn() || REG.state !== 'ok' || !REG.data) return regStripHtml();
+  var keys = {}; drInboxAll().forEach(function (it) { if (it.kind === 'sid' && it.state !== 'removed') keys[it.company_id + '|' + it.key] = 1; });
+  var keep = REG.data; REG.data = Object.assign({}, keep, { items: (keep.items || []).filter(function (x) { return !(x.state === 'unlinked' && keys[x.company_id + '|' + x.driver_id_sd]); }) });
+  try { return regStripHtml(); } finally { REG.data = keep; }
+}
+/* the tab's number: cards + the strip rows that have no card */
+function drInboxCount(n) {
+  if (!drInboxOn()) return n;
+  var keys = {}, cards = drInboxCards(false); drInboxAll().forEach(function (it) { if (it.kind === 'sid' && it.state !== 'removed') keys[it.company_id + '|' + it.key] = 1; });
+  var rest = ((REG.state === 'ok' && REG.data && REG.data.items) || []).filter(function (x) { return uScopeIn(x.company_id) && (x.state === 'unverified_link' || (x.state === 'unlinked' && !keys[x.company_id + '|' + x.driver_id_sd])); }).length;
+  return cards.length + rest;
+}
+function drUnWho(it) { return it.name || (it.kind === 'sid' ? 'სახელი უცნობია' : it.key); }
+function drUnEvidence(it) {
+  var out = [];
+  if (it.sd_name || it.sd_phone) out.push('SD-ის სიაში: <b>' + h(it.sd_name || '—') + '</b>' + (it.sd_phone ? ' · ' + h(it.sd_phone) : '') + (it.sd_status ? ' · SD: ' + h(it.sd_status) : '') + (it.sd_seen_at ? ' <i>(სია წაკითხულია ' + h(uDayShort(String(it.sd_seen_at).slice(0, 10))) + ')</i>' : ''));
+  (it.same_phone || []).forEach(function (p) { out.push('იგივე ტელეფონი SD-ის სიაში აქვს: <b>' + h(p.name) + '</b> — ' + h(p.code) + ' (' + (p.active ? 'მუშაობს' : 'გამორთული') + ')'); });
+  var seen = {}; (it.same_phone || []).forEach(function (p) { seen[p.code + '|' + p.name] = 1; });
+  var c = regCandidates([it.name || '', it.sd_name || '']).filter(function (x) { return !seen[x.code + '|' + x.name]; });
+  if (c.length) out.push('სახელით მსგავსი: ' + c.map(function (x) { return h(x.name) + ' — ' + h(x.code) + ' (' + (x.active ? 'მუშაობს' : 'გამორთული') + ')'; }).join(' · '));
+  return out.length ? '<div class="unEvid"><small>შესამოწმებლად — მსგავსება არაფერს აერთიანებს:</small><ul>' + out.map(function (t) { return '<li>' + t + '</li>'; }).join('') + '</ul></div>' : '';
+}
+function drUnCardHtml(it) {
+  var key = drUnKey(it), ask = DRINB.ask === key, busy = DRINB.busy === key, any = !!DRINB.busy || !!(DR.un && DR.un.busy), names = (it.names || []).filter(function (n) { return n !== it.name; });
+  var locked = it.kind === 'sid' && !it.sd_verified;
+  return '<article class="unCard' + (it.open_n ? ' unOpen' : '') + '" data-u-un="' + h(key) + '"><div class="unHead"><b class="unName">' + h(drUnWho(it)) + '</b>' +
+      '<small>' + h(it.code) + (it.kind === 'sid' ? ' · SD #' + h(it.driver_id_sd) : ' · SD ნომრის გარეშე') + ' · ბოლო ტვირთი ' + h(it.last_day ? uDayShort(it.last_day) : '—') + '</small>' +
+      (names.length ? '<small>ტვირთებზე ასევე წერია: ' + h(names.join(', ')) + '</small>' : '') +
+      (it.state === 'returned' ? '<small class="unFlag">ადრე ამოღებული იყო (' + h(uDayShort(String(it.removed.at).slice(0, 10))) + ') — ' + (it.open_n ? 'ახლა ღია ტვირთი აქვს' : 'მას შემდეგ ახალი ტვირთი მოვიდა') + '</small>' : '') + '</div>' +
+    '<div class="unCounts"><span' + (it.open_n ? ' class="unHot"' : '') + '><b>' + it.open_n + '</b> ღია ტვირთი</span><span><b>' + it.delivered_n + '</b> ჩაბარებული</span>' +
+      (it.open_n ? regOrdersHtml({ company_id: it.company_id, orders: it.orders || [], load_n: it.open_n }) : '') + '</div>' + drUnEvidence(it) +
+    (locked ? '<p class="unNote">ამ კომპანიის SD ანგარიში დადასტურებული არ არის — SD ნომრით რეგისტრაცია და დაკავშირება შეუძლებელია.</p>' : '') +
+    (it.pending_n ? '<p class="unNote">ამ მძღოლის ტვირთზე SD-დან ახალი შეტყობინება ახლა მუშავდება — დაელოდე დაახლოებით ერთი წუთი.</p>' : '') +
+    (ask ? '<div class="unActs unAsk"><span>ამოვიღო სიიდან? ტვირთები და ჩანაწერები უცვლელი რჩება; ახალი ტვირთის მოსვლისას ბარათი დაბრუნდება.</span><button type="button" class="u-btn u-primary" data-u-un-gone-yes="' + h(key) + '"' + (busy ? ' disabled' : '') + '>' + (busy ? 'ინახება…' : 'დაადასტურე ამოღება') + '</button><button type="button" class="u-btn" data-u-un-gone-no' + (busy ? ' disabled' : '') + '>გაუქმება</button></div>'
+      : '<div class="unActs"><button type="button" class="u-btn u-primary" data-u-un-reg="' + h(key) + '"' + (any || locked || !drServerOn() ? ' disabled' : '') + '>ახალ მძღოლად რეგისტრაცია</button>' +
+        '<button type="button" class="u-btn" data-u-un-link="' + h(key) + '"' + (any || locked ? ' disabled' : '') + '>არსებულ მძღოლთან დაკავშირება</button>' +
+        '<button type="button" class="u-btn u-link unQuiet" data-u-un-gone="' + h(key) + '"' + (any || it.open_n ? ' disabled' : '') + (it.open_n ? ' title="ღია ტვირთის მქონე მძღოლი სიიდან ვერ ამოიღება"' : '') + '>სიიდან ამოღება</button>' + (it.open_n ? '<small class="unWhy">ღია ტვირთი აქვს — სიიდან ვერ ამოიღება</small>' : '') + '</div>') + '</article>';
+}
+function drInboxAny() { return drInboxOn() && drInboxAll().length > 0; }
+function drInboxHtml() {
+  if (!uReady()) return '';
+  if (DRINB.state === 'missing') return '<p class="unState" id="u-un-state" role="status">რეესტრში არმყოფი მძღოლების სია სერვერზე ჯერ არ არის ჩართული (საჭიროა მონაცემთა ბაზის განახლება). ქვემოთ — ღია ტვირთების მიხედვით, როგორც აქამდე.</p>';
+  if (DRINB.state === 'error') return '<p class="unState u-err-text" id="u-un-state" role="alert">რეესტრში არმყოფი მძღოლების სია ვერ წაიკითხა (' + h(DRINB.err) + '). ცარიელი სია არ ნიშნავს, რომ ასეთი მძღოლი არ არის.</p>';
+  if (!drInboxOn()) return '<p class="unState" id="u-un-state" role="status">სია იტვირთება…</p>';
+  var cards = drInboxCards(false), old = drInboxCards(true), gone = drInboxGone();
+  if (!cards.length && !old.length && !gone.length) return '';
+  return '<section class="unInbox hOwn" id="u-un" aria-label="გადასაწყვეტი მძღოლები"><div class="dpSecHead"><h4>გადასაწყვეტი მძღოლები · <span id="u-un-n">' + cards.length + '</span></h4>' +
+      '<small>ტვირთებზე ჩანან, რეესტრში კი არ არიან. მხოლოდ მენეჯმენტს უჩანს. ნაჩვენებია ყველა, ვისაც ღია ტვირთი აქვს, და ბოლო ' + h((DRINB.data && DRINB.data.days) || 90) + ' დღის შემთხვევები.</small></div>' +
+    (cards.length ? '<div class="unCards">' + cards.map(drUnCardHtml).join('') + '</div>' : '<p class="unState">ამ პერიოდში გადასაწყვეტი მძღოლი არ არის.</p>') +
+    (old.length ? '<div class="unMore"><button type="button" class="u-btn" data-u-un-older aria-expanded="' + DRINB.older + '">' + ic(DRINB.older ? 'chevron-up' : 'chevron-down') + 'ძველების ჩვენება · ' + old.length + '</button><small>' + h((DRINB.data && DRINB.data.days) || 90) + ' დღეზე ძველი, ღია ტვირთის გარეშე</small></div>' +
+      (DRINB.older ? '<div class="unCards" id="u-un-old">' + old.map(drUnCardHtml).join('') + '</div>' : '') : '') +
+    (gone.length ? '<div class="unMore"><button type="button" class="u-btn" data-u-un-goneshow aria-expanded="' + DRINB.gone + '">' + ic(DRINB.gone ? 'chevron-up' : 'chevron-down') + 'სიიდან ამოღებულები · ' + gone.length + '</button><small>ბარათი დამალულია; ტვირთები და ჩანაწერები ადგილზეა</small></div>' +
+      (DRINB.gone ? '<ul class="unGone" id="u-un-gone">' + gone.map(function (it) { var key = drUnKey(it);
+        return '<li><span><b>' + h(drUnWho(it)) + '</b><small>' + h(it.code) + (it.kind === 'sid' ? ' · SD #' + h(it.driver_id_sd) : '') + ' · ' + it.load_n + ' ტვირთი · ამოიღო ' + h(it.removed && it.removed.by || '—') + ' · ' + h(it.removed ? uDayShort(String(it.removed.at).slice(0, 10)) : '') + '</small></span>' +
+          '<button type="button" class="u-btn" data-u-un-back="' + h(key) + '"' + (DRINB.busy ? ' disabled' : '') + '>სიაში დაბრუნება</button></li>'; }).join('') + '</ul>' : '') : '') + '</section>';
+}
+/* ---- the two panels (above the lists, like the existing add / link panels) ---- */
+function drUnOpen(mode, it) {
+  DR.add = null; DR.link = null; DRINB.ask = null;
+  DR.un = { mode: mode, key: drUnKey(it), name: it.kind === 'name' ? it.key : (it.name || ''), status: it.open_n ? 'active' : '', disp: '', cap: '', tgt: '', q: '', target: '', same: false, busy: false, err: '' };
+}
+function drUnRead() {
+  var P = DR.un, v = function (id) { var e = document.getElementById(id); return e ? e.value : null; }, x, c; if (!P) return;
+  if ((x = v('u-un-name')) != null) P.name = x; if ((x = v('u-un-disp')) != null) P.disp = x; if ((x = v('u-un-cap')) != null) P.cap = x; if ((x = v('u-un-tgt')) != null) P.tgt = x;
+  if ((x = v('u-un-q')) != null) P.q = x; if ((c = document.getElementById('u-un-same'))) P.same = c.checked;
+}
+function drUnSummary(it) { return '<p class="u-callout"><b>' + h(drUnWho(it)) + '</b> · ' + h(it.code) + (it.kind === 'sid' ? ' · SD #' + h(it.driver_id_sd) : ' · SD ნომრის გარეშე') + ' · ' + it.open_n + ' ღია, ' + it.delivered_n + ' ჩაბარებული ტვირთი</p>'; }
+function drUnRegHtml(P, it) {
+  var busy = !!P.busy, code = it.code, act = P.status === 'active', fmr = P.status === 'former', fixed = it.kind === 'name';
+  return '<div class="u-editor u-add" id="u-un-reg"><div class="u-editorhead"><h3>ახალ მძღოლად რეგისტრაცია</h3><button type="button" class="u-iconbtn" data-u-un-close aria-label="რეგისტრაციის გაუქმება"' + (busy ? ' disabled' : '') + '>' + ic('x') + '</button></div>' + drUnSummary(it) +
+    '<div class="u-fields" style="margin-top:12px"><label class="u-field u-wide" for="u-un-name">სახელი და გვარი (ქართულად, როგორც დაფაზე გამოჩნდება)<input class="u-input" id="u-un-name" maxlength="120" autocomplete="off" value="' + h(P.name) + '"' + (busy || fixed ? ' disabled' : '') + ' placeholder="' + h(it.sd_name ? 'SD-ში: ' + it.sd_name : 'მაგ. გიორგი ბერიძე') + '">' + (fixed ? '<small>ტვირთებზე ეს სახელი წერია — ჩანაწერი ამ დაწერილობით შეიქმნება.</small>' : '') + '</label></div>' +
+    '<div class="u-tiles u-regmodes" role="group" aria-label="მძღოლის მდგომარეობა"><button type="button" class="u-tile" data-u-un-status="active" aria-pressed="' + act + '"' + (busy ? ' disabled' : '') + '>' + ic('truck') + '<span>მუშაობს ჩვენთან</span></button><button type="button" class="u-tile" data-u-un-status="former" aria-pressed="' + fmr + '"' + (busy ? ' disabled' : '') + '>' + ic('clock-3') + '<span>აღარ მუშაობს — ისტორიისთვის</span></button></div>' +
+    (act ? '<div class="u-fields" style="margin-top:12px"><label class="u-field" for="u-un-disp">დისპეჩერი <small>(სავალდებულო)</small><select id="u-un-disp"' + (busy ? ' disabled' : '') + '><option value=""' + (P.disp ? '' : ' selected') + '>აირჩიე დისპეჩერი…</option>' + drDispOptions(code, null).map(function (n) { return '<option value="' + h(n) + '"' + (n === P.disp ? ' selected' : '') + '>' + h(n) + '</option>'; }).join('') + '</select></label>' +
+        '<label class="u-field" for="u-un-cap">მისაბმელის ზომა (მანქანა)<select id="u-un-cap"' + (busy ? ' disabled' : '') + '><option value=""' + (P.cap === '' ? ' selected' : '') + '>არ არის მითითებული</option>' + [1, 2, 3, 4, 5].map(function (n) { return '<option value="' + n + '"' + (String(P.cap) === String(n) ? ' selected' : '') + '>' + n + '</option>'; }).join('') + '</select></label>' +
+        '<label class="u-field" for="u-un-tgt">კვირის სამიზნე ($)<input class="u-input" id="u-un-tgt" inputmode="decimal" value="' + h(P.tgt) + '" placeholder="' + h(TGT_MISS_KA) + '"' + (busy ? ' disabled' : '') + '></label></div>' +
+        '<p class="unWhat">მძღოლი დაემატება ' + h(code) + '-ში როგორც მიმდინარე. დისპეჩერი მიეწერება მხოლოდ მის ღია და მომავალ ტვირთებს — ჩაბარებული ტვირთები უცვლელი რჩება.' + (it.kind === 'sid' ? ' SD #' + h(it.driver_id_sd) + ' მას დაუკავშირდება; ღია ტვირთები მიიღებს აქ ჩაწერილ სახელს.' : '') + '</p>' : '') +
+    (fmr ? '<p class="unWhat">ჩანაწერი შეიქმნება გამორთული, დისპეჩერის გარეშე, და გამოჩნდება ნაწილში „არააქტიური და ადრინდელი წევრობები“.' + (it.kind === 'sid' ? ' SD #' + h(it.driver_id_sd) + ' მას დაუკავშირდება.' : '') + ' არცერთი ტვირთი და არცერთი დისპეჩერი არ იცვლება.' + (it.open_n ? ' <b>ყურადღება:</b> მას ' + it.open_n + ' ღია ტვირთი აქვს — ის მენეჯმენტის სიაში დარჩება, სანამ მძღოლს არ ჩართავ.' : '') + '</p>' : '') +
+    (!act && !fmr ? '<p class="u-detailnote">აირჩიე: მუშაობს ჩვენთან (დისპეჩერი სავალდებულოა) თუ აღარ მუშაობს (ჩანაწერი მხოლოდ ისტორიისთვის).</p>' : '') +
+    (P.err ? '<p class="u-err-text" role="alert">' + h(P.err) + '</p>' : '') +
+    '<div class="u-editorfoot"><button type="button" class="u-btn" data-u-un-close' + (busy ? ' disabled' : '') + '>გაუქმება</button><button type="button" class="u-btn u-primary" data-u-un-reg-go' + (busy || (!act && !fmr) ? ' disabled' : '') + '>' + (busy ? 'ინახება…' : 'დარეგისტრირება') + '</button></div></div>';
+}
+function drUnTargets(P, it) {
+  var q = P.q.trim().toLocaleLowerCase(), ph = {}, sim = {};
+  (it.same_phone || []).forEach(function (p) { ph[p.id] = 1; });
+  regCandidates([it.name || '', it.sd_name || '']).forEach(function (c) { sim[c.code + '|' + c.name] = 1; });
+  return (U.drivers || []).filter(function (d) { return !q || (d.name + ' ' + uCoCode(d.company_id) + ' ' + (d.dispatcher_name || '')).toLocaleLowerCase().indexOf(q) >= 0; })
+    .map(function (d) { var code = uCoCode(d.company_id); return { d: d, code: code, phone: !!ph[d.id], sim: !!sim[code + '|' + d.name] }; })
+    .sort(function (a, b) { return (b.phone - a.phone) || (b.sim - a.sim) || ((b.d.company_id === it.company_id) - (a.d.company_id === it.company_id)) || a.d.name.localeCompare(b.d.name, 'ka') || a.code.localeCompare(b.code); });
+}
+function drUnLinkHtml(P, it) {
+  var busy = !!P.busy, list = drUnTargets(P, it), t = (U.drivers || []).filter(function (d) { return d.id === P.target; })[0] || null, tc = t ? uCoCode(t.company_id) : '', what = '';
+  if (t) {
+    what = it.kind === 'sid'
+      ? (t.company_id === it.company_id ? 'SD #' + h(it.driver_id_sd) + ' დაუდასტურდება მძღოლს „' + h(t.name) + '“ (' + h(tc) + '). თუ მას უკვე აქვს SD ნომერი, ეს დაემატება კიდევ ერთად. მისი ჩანაწერი, დისპეჩერი და სტატუსი არ იცვლება.'
+          : h(it.code) + '-ში გამოიყენება ამ ადამიანის ჩანაწერი; თუ იქ არ აქვს — შეიქმნება გამორთული ჩანაწერი დისპეჩერის გარეშე, იმავე ადამიანისთვის („' + h(t.name) + '“, ' + h(tc) + '), და SD #' + h(it.driver_id_sd) + ' მას დაუდასტურდება.')
+      : 'სახელი „' + h(it.key) + '“ ჩაიწერება როგორც „' + h(t.name) + '“-ის (' + h(tc) + ') სხვა დაწერილობა — გამორთული ჩანაწერი იმავე ადამიანისთვის.' + (it.open_n ? ' ღია ტვირთი მის სახელზე გადავა.' : '');
+    what = '<p class="unWhat" id="u-un-what">' + what + ' არავინ ჩაირთვება; ჩაბარებული ტვირთები უცვლელია.</p>';
+  }
+  return '<div class="u-editor u-add" id="u-un-link"><div class="u-editorhead"><h3>არსებულ მძღოლთან დაკავშირება</h3><button type="button" class="u-iconbtn" data-u-un-close aria-label="დაკავშირების გაუქმება"' + (busy ? ' disabled' : '') + '>' + ic('x') + '</button></div>' + drUnSummary(it) +
+    (t ? '<div class="u-regpick u-on" id="u-un-picked"><span><b>' + h(t.name) + '</b><small>' + h(tc) + ' · ' + (t.active !== false ? 'მუშაობს' : 'გამორთული') + (t.dispatcher_name ? ' · დისპეჩერი ' + h(t.dispatcher_name) : '') + '</small></span><button type="button" class="u-btn u-link" data-u-un-unpick' + (busy ? ' disabled' : '') + '>შეცვლა</button></div>' + what +
+        '<label class="u-check u-wide" for="u-un-same"><input type="checkbox" id="u-un-same"' + (P.same ? ' checked' : '') + (busy ? ' disabled' : '') + '>ვადასტურებ: ეს იგივე ადამიანია</label>'
+      : '<div class="u-fields" style="margin-top:12px"><label class="u-field u-wide" for="u-un-q">რომელი მძღოლია? (ყველა კომპანია, გამორთულებიც)<input class="u-input" id="u-un-q" type="search" autocomplete="off" value="' + h(P.q) + '" placeholder="სახელი, კომპანია ან დისპეჩერი"></label></div>' +
+        '<div class="u-regpicks" role="listbox" aria-label="რეგისტრირებული მძღოლები">' + (list.length ? list.slice(0, 40).map(function (x) { var d = x.d;
+          return '<button type="button" class="u-regpick" data-u-un-pick="' + h(d.id) + '"><span><b>' + h(d.name) + '</b><small>' + h(x.code) + ' · ' + (d.active !== false ? 'მუშაობს' : 'გამორთული') + (d.dispatcher_name ? ' · დისპეჩერი ' + h(d.dispatcher_name) : '') + '</small></span>' +
+            (x.phone || x.sim ? '<small class="u-regdone">' + (x.phone ? 'იგივე ტელეფონი SD-ის სიაში' : 'მსგავსი სახელი') + ' — შესამოწმებლად</small>' : '') + '</button>'; }).join('') + (list.length > 40 ? '<p class="u-note">და კიდევ ' + (list.length - 40) + ' — დააზუსტე ძიება.</p>' : '') : '<p class="u-note">ამ ძიებით მძღოლი ვერ მოიძებნა.</p>') + '</div>') +
+    (P.err ? '<p class="u-err-text" role="alert">' + h(P.err) + '</p>' : '') +
+    '<div class="u-editorfoot"><button type="button" class="u-btn" data-u-un-close' + (busy ? ' disabled' : '') + '>გაუქმება</button><button type="button" class="u-btn u-primary" data-u-un-link-go' + (busy || !t ? ' disabled' : '') + '>' + (busy ? 'ინახება…' : 'დაკავშირება') + '</button></div></div>';
+}
+function drUnPanelHtml() {
+  var P = DR.un; if (!P) return '';
+  var it = drInboxFind(P.key); if (!it) { DR.un = null; return ''; }
+  return P.mode === 'reg' ? drUnRegHtml(P, it) : drUnLinkHtml(P, it);
+}
+function drUnDone(co, msg, drv) {
+  if (drv && drv.id) { drLegacyPatch(drv.company_id, drv.name, drv); uPutDriver(drv); }
+  DR.un = null; DRINB.ask = null; delete REGDIR[co];
+  feedback(msg); render(); uAfterSave(co, msg); regLoad(true);
+}
+function drUnFail(P, r) {
+  var why = r.data && r.data.reason;
+  if (r.error) { P.err = uMissing(r.error) ? DR_NO_RPC : 'ვერ შეინახა: ' + uErr(r.error) + ' · არაფერი შეცვლილა.'; return render(); }
+  if (why === 'assignment_changed' || why === 'orders_required' || why === 'not_unresolved' || why === 'key_invalid') { DR.un = null; feedback(regReason(r.data), true); regLoad(true); return render(); }
+  if (why === 'name_exists') P.err = REG_MSG.name_exists + ' (' + ((r.data.existing || []).map(function (e) { return e.code + (e.active ? '' : ', გამორთული'); }).join(' · ')) + ') თუ ეს იგივე ადამიანია — გამოიყენე „არსებულ მძღოლთან დაკავშირება“.';
+  else P.err = regReason(r.data);
+  if (why === 'stale' || why === 'not_found') drResync();
+  if (why === 'assignment_pending') regLoad(true);
+  render();
+}
+async function drUnRegGo() {
+  var P = DR.un, it = P && drInboxFind(P.key); if (!P || !it || P.busy || P.mode !== 'reg') return;
+  drUnRead(); P.err = '';
+  var name = P.name.replace(/\s+/g, ' ').trim(), sd = it.kind === 'sid' ? it.driver_id_sd : null, r = null;
+  if (name.length < 3) { P.err = REG_MSG.name_required; return drRepaint(); }
+  if (P.status !== 'active' && P.status !== 'former') { P.err = 'აირჩიე: მუშაობს ჩვენთან თუ აღარ მუშაობს.'; return drRepaint(); }
+  var tgt = tgtParse_(P.tgt);
+  if (P.status === 'active') { if (!P.disp) { P.err = REG_MSG.dispatcher_required; return drRepaint(); } if (!tgt.ok) { P.err = 'კვირის სამიზნეში ჩაწერე დადებითი რიცხვი ან დატოვე ცარიელი.'; return drRepaint(); } }
+  P.busy = true; drRepaint();
+  try {
+    if (P.status === 'former') r = await drUnRpc('driver_register_inactive_v1', { p_company_id: it.company_id, p_driver_id_sd: sd, p_name: name, p_cap: null, p_note: null });
+    else {
+      var cap = P.cap === '' ? null : Number(P.cap), a0 = { p_company_id: it.company_id, p_driver_id_sd: sd, p_name: name, p_dispatcher: P.disp, p_cap: cap, p_target: tgt.v, p_note: null };
+      if (sd && regManual(it.company_id) && (it.orders || []).length) {      /* linked by hand: the existing check "these orders still belong to this driver id" */
+        r = await drUnRpc('sd_pending_confirm_v1', { p_company_id: it.company_id, p_driver_id_sd: sd, p_seen_orders: it.orders, p_mode: 'add', p_name: name, p_dispatcher: P.disp, p_cap: cap, p_target: tgt.v });
+        if ((r.error && uMissing(r.error)) || (r.data && r.data.reason === 'not_manual_company')) r = await drUnRpc('driver_register_v2', a0);
+      } else r = await drUnRpc('driver_register_v2', a0);
+    }
+  } catch (e) { r = { error: e }; }
+  if (DR.un !== P) return;
+  P.busy = false;
+  if (r.error || !r.data || r.data.ok !== true) return drUnFail(P, r);
+  var drv = r.data.driver || {};
+  drUnDone(it.company_id, name + ' — ' + (P.status === 'former' ? 'დარეგისტრირდა გამორთულად, დისპეჩერის გარეშე' : 'დარეგისტრირდა: ' + it.code + ' · დისპეჩერი ' + (drv.dispatcher_name || '—')) + (r.data.driver_id_sd ? '; SD #' + r.data.driver_id_sd + ' დაკავშირებულია' : '') + '.', drv);
+}
+async function drUnLinkGo() {
+  var P = DR.un, it = P && drInboxFind(P.key); if (!P || !it || P.busy || P.mode !== 'link') return;
+  drUnRead(); P.err = '';
+  var t = (U.drivers || []).filter(function (d) { return d.id === P.target; })[0], r = null;
+  if (!t) { P.err = 'აირჩიე მძღოლი სიიდან.'; return drRepaint(); }
+  if (!P.same) { P.err = REG_MSG.confirm_required; return drRepaint(); }
+  P.busy = true; drRepaint();
+  try { r = await drUnRpc('driver_link_person_v1', { p_company_id: it.company_id, p_kind: it.kind, p_key: it.key, p_target_driver_id: t.id, p_confirm: true, p_expected_updated_at: t.updated_at || null, p_seen_orders: it.orders || [], p_note: null }); }
+  catch (e) { r = { error: e }; }
+  if (DR.un !== P) return;
+  P.busy = false;
+  if (r.error || !r.data || r.data.ok !== true) return drUnFail(P, r);
+  drUnDone(it.company_id, drUnWho(it) + ' — დაკავშირებულია: „' + t.name + '“ (' + uCoCode(t.company_id) + ')' + (r.data.created ? '; ' + it.code + '-ში შეიქმნა გამორთული ჩანაწერი დისპეჩერის გარეშე' : '') + (r.data.open_loads_renamed ? '; ' + r.data.open_loads_renamed + ' ღია ტვირთი მიიღებს მის სახელს' : '') + '. არავინ ჩართულა.', r.data.driver);
+}
+function drUnMark(fn, key, okMsg) {
+  var it = drInboxFind(key); if (!it || DRINB.busy) return;
+  DRINB.busy = key; drRepaint();
+  var args = { p_company_id: it.company_id, p_kind: it.kind, p_key: it.key }; if (fn === 'driver_inbox_dismiss_v1') args.p_note = null;
+  Promise.resolve(drUnRpc(fn, args)).then(function (r) { return r; }, function (e) { return { error: e }; }).then(function (r) {
+    DRINB.busy = ''; DRINB.ask = null;
+    if (r.error) feedback((uMissing(r.error) ? DR_NO_RPC : 'ვერ შეინახა: ' + uErr(r.error) + ' · არაფერი შეცვლილა.'), true);
+    else if (!r.data || r.data.ok !== true) feedback(regReason(r.data), true);
+    else feedback(drUnWho(it) + ' — ' + okMsg);
+    drRepaint(); drInboxLoad(true);
+  });
+}
+function drUnClick(el) {
+  var a, it, k;
+  if (!el.closest) return false;
+  if ((a = el.closest('[data-u-un-reg],[data-u-un-link]'))) { if (DRINB.busy || (DR.un && DR.un.busy)) return true; k = a.getAttribute('data-u-un-reg') || a.getAttribute('data-u-un-link'); it = drInboxFind(k); if (!it) return true;
+    drReadAll(); drUnOpen(a.hasAttribute('data-u-un-reg') ? 'reg' : 'link', it); drRepaint();
+    setTimeout(function () { var p = document.getElementById(DR.un && DR.un.mode === 'reg' ? 'u-un-reg' : 'u-un-link'), f = document.getElementById(DR.un && DR.un.mode === 'reg' ? 'u-un-name' : 'u-un-q'); try { if (p) p.scrollIntoView({ block: 'nearest' }); if (f && !f.disabled) f.focus({ preventScroll: true }); } catch (x) {} }, 0); return true; }
+  if (el.closest('[data-u-un-close]')) { if (DR.un && DR.un.busy) return true; DR.un = null; drRepaint(); return true; }
+  if ((a = el.closest('[data-u-un-status]'))) { if (!DR.un || DR.un.busy) return true; drUnRead(); DR.un.status = a.getAttribute('data-u-un-status'); DR.un.err = ''; drRepaint(); var sb2 = document.querySelector('#u-un-reg [data-u-un-status="' + DR.un.status + '"]'); if (sb2) sb2.focus(); return true; }
+  if (el.closest('[data-u-un-reg-go]')) { drUnRegGo(); return true; }
+  if ((a = el.closest('[data-u-un-pick]'))) { if (!DR.un || DR.un.busy) return true; drUnRead(); DR.un.target = a.getAttribute('data-u-un-pick'); DR.un.same = false; DR.un.err = ''; drRepaint(); var cb = document.getElementById('u-un-same'); if (cb) cb.focus(); return true; }
+  if (el.closest('[data-u-un-unpick]')) { if (!DR.un || DR.un.busy) return true; DR.un.target = ''; DR.un.same = false; DR.un.err = ''; drRepaint(); var q = document.getElementById('u-un-q'); if (q) q.focus(); return true; }
+  if (el.closest('[data-u-un-link-go]')) { drUnLinkGo(); return true; }
+  if ((a = el.closest('[data-u-un-gone]'))) { if (DRINB.busy) return true; DRINB.ask = a.getAttribute('data-u-un-gone'); drRepaint(); var y = document.querySelector('[data-u-un-gone-yes]'); if (y) y.focus(); return true; }
+  if (el.closest('[data-u-un-gone-no]')) { if (DRINB.busy) return true; DRINB.ask = null; drRepaint(); return true; }
+  if ((a = el.closest('[data-u-un-gone-yes]'))) { drUnMark('driver_inbox_dismiss_v1', a.getAttribute('data-u-un-gone-yes'), 'ამოღებულია სიიდან. ტვირთები და ჩანაწერები უცვლელია.'); return true; }
+  if ((a = el.closest('[data-u-un-back]'))) { drUnMark('driver_inbox_restore_v1', a.getAttribute('data-u-un-back'), 'დაბრუნდა სიაში.'); return true; }
+  if (el.closest('[data-u-un-older]')) { DRINB.older = !DRINB.older; drRepaint(); var ob = document.querySelector('[data-u-un-older]'); if (ob) ob.focus(); return true; }
+  if (el.closest('[data-u-un-goneshow]')) { DRINB.gone = !DRINB.gone; drRepaint(); var gb = document.querySelector('[data-u-un-goneshow]'); if (gb) gb.focus(); return true; }
+  return false;
+}
+function drRows() {
+  var today = workToday_(), d30 = addDays_(today, -30), out = [];
+  (U.cos || []).forEach(function (c) {
+    var B = U.by[c.company_id], names = {};
+    B.drivers.forEach(function (d) { names[d.name] = d; });
+    B.loads.forEach(function (l) { var n = l.driver_name; if (!n || names[n] || l.is_canceled || DRV_LIST_REGISTERED_ONLY) return; var p = puDay_(l); if (p && p >= d30) names[n] = { name: n, company_id: c.company_id, dispatcher_name: null, cap: null, active: true, winch: false, _unreg: true }; });
+    Object.keys(names).forEach(function (n) { var d = names[n], off = uOff(c.company_id, n, today), cov = B.assign.filter(function (a) { return a.driver_name === n && a.kind === 'cover' && (!a.from_day || a.from_day <= today) && (!a.to_day || a.to_day >= today); }).pop() || null;
+      /* current = this row is the driver's current company. A name that only appears on this company's loads (no registry row)
+         is current too - unless the same name is a current driver of another company: then it is that driver's load here. */
+      var ref = d._unreg || d.active === false ? uCurrentFor(d) : null, cur = d._unreg ? !ref : d.active !== false;
+      out.push({ id: c.company_id + '|' + n, co: c.company_id, code: c.code, name: n, d: d, off: off, cover: cov, cur: cur, ref: cur ? null : ref, sib: d._unreg ? [] : uSiblings(d), st: off ? (uIsRepair(off) ? 'repair' : 'rest') : 'work' }); });
+  });
+  return out.sort(function (a, b) { return a.name.localeCompare(b.name, 'ka') || a.code.localeCompare(b.code); });
+}
+/* DOS-DRIVERMGMT-20261207 (owner, second message of 2026-12-07) · "When reactivating a driver, management must explicitly select
+   the dispatcher."  A switched-off record becomes active again in three ways; each now asks for a dispatcher with NONE preselected,
+   and the dispatcher the record carried is shown as history only:
+     - the "მუშაობს" tick of a switched-off row   -> a small panel, then the server action driver_reactivate_v1
+     - "კომპანია" of a switched-off row           -> the existing transfer panel (driver_transfer_v1), dispatcher required
+     - a transfer into a company where the driver has a switched-off record -> the same
+   The database refuses a switch-on that does not come through these actions, and a transfer that would switch a record on
+   without a dispatcher (reason dispatcher_required). Nothing here assigns anybody by itself. */
+var DRRX = { hooked: false };
+/* its own text: REG_MSG.dispatcher_required already belongs to the Add Driver form and stays as it is */
+var DR_REACT_NEED = 'აირჩიე დისპეჩერი — ხელახლა ჩართვისას დისპეჩერი სავალდებულოა (ადრინდელი თავისით არ ბრუნდება). არაფერი შეცვლილა.';
+REG_MSG.active_elsewhere = 'ეს მძღოლი სხვა კომპანიაში აქტიურია — ერთ მძღოლს ერთი მიმდინარე კომპანია აქვს. იქიდან გადმოიყვანე „კომპანია“ სვეტით. არაფერი შეცვლილა.';
+REG_MSG.already_active = 'ჩანაწერი უკვე ჩართულია — სია განახლდა.';
+/* does this action switch a record on?  the row itself is switched off, or the destination record exists and is switched off */
+function drReactNeed(x, T) { return !!x && !x.d._unreg && (x.d.active === false || !!(T && T.row && T.row.active === false)); }
+function drReactHtml(x) {
+  var R = DR.react, busy = !!R.busy, was = x.d.dispatcher_name || '';
+  return '<div class="u-editor u-move" id="u-dr-react"><div class="u-editorhead"><h3>' + h(x.name) + ' · ხელახლა ჩართვა ' + h(x.code) + '-ში</h3><button type="button" class="u-iconbtn" data-u-dr-react-close aria-label="ჩართვის გაუქმება"' + (busy ? ' disabled' : '') + '>' + ic('x') + '</button></div>' +
+    '<p class="u-callout">ჩანაწერი ისევ მიმდინარე გახდება და მძღოლის ახალი ტვირთები არჩეულ დისპეჩერს მიეწერება. დისპეჩერი აირჩიე ახლა — ადრინდელი თავისით არ ბრუნდება.<small>' +
+      (was ? 'ადრინდელი დისპეჩერი: ' + h(was) + ' (მხოლოდ ისტორია)' : 'ადრე დისპეჩერი მინიჭებული არ ჰქონია') + '. უკვე ჩაბარებული ტვირთები არ იცვლება.</small></p>' +
+    '<div class="u-fields" style="margin-top:14px"><label class="u-field" for="u-dr-react-disp">დისპეჩერი ' + h(x.code) + '-ში<select id="u-dr-react-disp"' + (busy ? ' disabled' : '') + '><option value=""' + (R.disp ? '' : ' selected') + '>— აირჩიე დისპეჩერი —</option>' +
+      drDispOptions(x.code, null).map(function (n) { return '<option value="' + h(n) + '"' + (n === R.disp ? ' selected' : '') + '>' + h(n) + '</option>'; }).join('') + '</select></label></div>' +
+    (R.err ? '<p class="u-err-text" role="alert">' + h(R.err) + '</p>' : '') +
+    '<div class="u-editorfoot"><button type="button" class="u-btn" data-u-dr-react-close' + (busy ? ' disabled' : '') + '>გაუქმება</button><button type="button" class="u-btn u-primary" data-u-dr-react-go' + (busy ? ' disabled' : '') + '>' + (busy ? 'ირთვება…' : 'ჩართვა ' + h(x.code) + '-ში') + '</button></div></div>';
+}
+function drReactFocus() { setTimeout(function () { var p = document.getElementById('u-dr-react') || document.getElementById('u-dr-move'), g = document.getElementById('u-dr-react-disp') || document.getElementById('u-dr-move-disp'); try { if (p) p.scrollIntoView({ block: 'nearest' }); if (g && !g.disabled) g.focus({ preventScroll: true }); } catch (x) {} }, 0); }
+function drReactGo() {
+  var R = DR.react, x = R && drFind(R.id); if (!x || R.busy) return;
+  var s = document.getElementById('u-dr-react-disp'); if (s) R.disp = s.value;
+  if (!R.disp) { R.err = DR_REACT_NEED; drRepaint(); return drReactFocus(); }
+  R.busy = true; R.err = ''; drRepaint();
+  Promise.resolve(drUnRpc('driver_reactivate_v1', { p_company_id: x.co, p_driver_id: x.d.id, p_dispatcher: R.disp, p_expected_updated_at: x.d.updated_at || null, p_note: null })).then(function (r) { return r; }, function (e) { return { error: e }; }).then(function (r) {
+    if (DR.react !== R) return;
+    R.busy = false;
+    if (r.error) { R.err = uMissing(r.error) ? DR_NO_RPC : 'ვერ ჩაირთო: ' + uErr(r.error) + ' · არაფერი შეცვლილა.'; return drRepaint(); }
+    if (!r.data || r.data.ok !== true) {
+      var why = r.data && r.data.reason;
+      if (why === 'stale' || why === 'already_active' || why === 'not_found') { DR.react = null; feedback(regReason(r.data), true); drResync(); return drRepaint(); }
+      R.err = why === 'dispatcher_required' ? DR_REACT_NEED : regReason(r.data); return drRepaint();
+    }
+    var drv = r.data.driver || {};
+    drLegacyPatch(drv.company_id, drv.name, drv); uPutDriver(drv);
+    DR.react = null; feedback(x.name + ' — ჩართულია ' + x.code + '-ში · დისპეჩერი: ' + (drv.dispatcher_name || R.disp) + '.'); drReadAll(); drRepaint(); regLoad(true);
+  });
+}
+/* the page's own hooks, taken once (the same way the unresolved-driver cards take theirs) */
+var drRegChange1 = regChange, drUaClick1 = drUaClick, drRegLoad1 = regLoad;
+regChange = function (e, el) {
+  var id, x;
+  if (el.id === 'u-dr-react-disp') { if (DR.react && !DR.react.busy) { DR.react.disp = el.value; DR.react.err = ''; } return true; }
+  if ((id = el.getAttribute('data-u-dr-active')) != null && el.checked) {             /* a tick on a switched-off row: never saved by itself */
+    x = drFind(id);
+    if (x && !x.d._unreg && x.d.active === false) {
+      el.checked = false; if (DR.busy || (DR.react && DR.react.busy)) return true;
+      drReadAll(); DR.move = null; DR.edit = null; DR.draft = null; DR.err = '';
+      DR.react = { id: id, disp: '', busy: false, err: '' }; drRepaint(); drReactFocus(); return true;
+    }
+  }
+  if ((id = el.getAttribute('data-u-dr-co')) != null) {                                /* a transfer that switches a record on: no dispatcher is preselected */
+    x = drFind(id);
+    if (x && el.value !== x.co && drReactNeed(x, drMoveTarget(x, el.value))) {
+      drReadAll(); DR.edit = null; DR.draft = null; DR.err = ''; DR.react = null;
+      DR.move = { id: id, to: el.value, disp: '', same: false, phase: 'ask', err: '' };
+      drRepaint(); drReactFocus(); return true;
+    }
+  }
+  return drRegChange1(e, el);
+};
+drUaClick = function (el) {
+  if (el.closest('[data-u-dr-react-close]')) { if (DR.react && DR.react.busy) return true; DR.react = null; drRepaint(); return true; }
+  if (el.closest('[data-u-dr-react-go]')) { drReactGo(); return true; }
+  return drUaClick1(el);
+};
+regLoad = function (force) {
+  if (!DRRX.hooked && PAGES.drivers) { DRRX.hooked = true; var ed1 = PAGES.drivers.editing, key1 = PAGES.drivers.key;
+    PAGES.drivers.editing = function () { return ed1() || !!DR.react; };
+    PAGES.drivers.key = function (e) { if (e && e.key === 'Escape' && DR.react && !DR.busy) { if (!DR.react.busy) { DR.react = null; drRepaint(); } return; } return key1.apply(this, arguments); }; }
+  return drRegLoad1(force);
+};
+function drHistRowHtml(x) {
+  var d = x.d, r = x.ref, reg = !d._unreg, mv = DR.move && DR.move.id === x.id, coSel = mv ? DR.move.to : x.co;
+  var now = !r ? '<span class="u-histnow">მიმდინარე კომპანია არ აქვს</span>'
+    : r.linked ? '<span class="u-histnow u-ok">ამჟამად: ' + h(uCoCode(r.row.company_id)) + (r.row.name !== x.name ? ' · იქ ჩაწერილია „' + h(r.row.name) + '“' : '') + '</span>'
+    : reg ? '<span class="u-histnow u-warn">სახელი ემთხვევა ' + h(uCoCode(r.row.company_id)) + '-ის მიმდინარე მძღოლს · იდენტობა დაუდასტურებელია</span>'
+    : '<span class="u-histnow">მიმდინარე კომპანია (იმავე სახელით): ' + h(uCoCode(r.row.company_id)) + '</span>';
+  return '<div class="u-row u-off u-hist' + (mv ? ' u-expanded' : '') + '" data-u-dr-row="' + h(x.id) + '">' +
+    '<div class="u-person u-cell-name"><div class="u-avatar" aria-hidden="true">' + h(uInitials(x.name)) + '</div><span class="u-namelink"><span class="u-personname">' + h(x.name) + '</span><small>' + (reg ? 'გამორთული ჩანაწერი' : 'რეესტრში არ არის · აქ მხოლოდ ტვირთი აქვს') + '</small></span></div>' +
+    '<div class="u-cell-co">' + (!r && reg ? '<select data-u-dr-co="' + h(x.id) + '" aria-label="' + h(x.name) + ' — გადაყვანა სხვა კომპანიაში"' + (drServerOn() ? '' : ' disabled title="' + h(DR_NO_RPC) + '"') + '>' + (U.cos || []).map(function (c) { return '<option value="' + h(c.company_id) + '"' + (c.company_id === coSel ? ' selected' : '') + '>' + h(c.code) + '</option>'; }).join('') + '</select>' : '<span class="u-chip">' + h(x.code) + '</span>') + '</div>' +
+    '<div class="u-cell-disp u-muted">' + h(reg ? d.dispatcher_name || 'მიუნიჭებელი' : '—') + '</div>' +
+    '<span class="u-cell-gear u-muted">' + h(drCapText(d)) + '</span>' +
+    '<span class="u-cell-target u-muted">' + h(drTgtText(d)) + '</span>' +
+    '<span class="u-cell-winch u-muted">' + (d.winch ? 'აქვს' : '—') + '</span>' +
+    (reg ? '<label class="u-check u-cell-active"' + (r ? ' title="მიმდინარე კომპანიის შესაცვლელად გამოიყენე „კომპანია“ სვეტი მის მიმდინარე სტრიქონში"' : '') + '><input type="checkbox" data-u-dr-active="' + h(x.id) + '"' + (r ? ' disabled' : '') + ' aria-label="' + h(x.name) + ' — ჩართვა კომპანიაში ' + h(x.code) + '">მუშაობს</label>' : '<span class="u-cell-active u-muted">—</span>') +
+    '<div class="u-cell-status">' + now + '</div></div>' + (mv ? drMoveHtml(x) : '') + (DR.react && DR.react.id === x.id ? drReactHtml(x) : '');
+}
+function drMoveHtml(x) {
+  var M = DR.move, toCode = uCoCode(M.to), T = drMoveTarget(x, M.to), busy = M.phase === 'busy';
+  var open = (U.by[x.co] ? U.by[x.co].loads : []).filter(function (l) { return l.driver_name === x.name && !l.is_canceled && !l.delivery_completed && (l.status === 'new' || l.status === 'picked_up'); }).length;
+  var keep = T.row ? (T.row.dispatcher_name || 'მიუნიჭებელი') : '';
+  var what = T.kind === 'own' ? toCode + '-ში ამ მძღოლის ადრინდელი ჩანაწერი უკვე არსებობს — ის ჩაირთვება და თავის პარამეტრებს ინარჩუნებს.'
+    : T.kind === 'name' ? toCode + '-ში უკვე არის ჩანაწერი იმავე სახელით (' + (T.row.active !== false ? 'აქტიური' : 'არააქტიური') + ', დისპეჩერი: ' + keep + '), მაგრამ დადასტურებული არ არის, რომ ეს იგივე ადამიანია.'
+    : toCode + '-ში ახალი ჩანაწერი შეიქმნება ამ სტრიქონის პარამეტრებით (მისაბმელი, პროცენტი, სამიზნე, ჯალამბარი).';
+  return '<div class="u-editor u-move" id="u-dr-move"><div class="u-editorhead"><h3>' + h(x.name) + ' · გადაყვანა ' + h(x.code) + ' → ' + h(toCode) + '</h3><button type="button" class="u-iconbtn" data-u-dr-move-close aria-label="გადაყვანის გაუქმება"' + (busy ? ' disabled' : '') + '>' + ic('x') + '</button></div>' +
+    '<p class="u-callout">' + h(what) + '<small>' + h(x.code) + '-ის ჩანაწერი არ იშლება: ის ისტორიაში რჩება თავისი დისპეჩერითა და პარამეტრებით' + (open ? '; იქ დარჩენილი ' + open + ' ღია ტვირთი, დოკუმენტებისა და ჩეკების მოვალეობები იმავე კომპანიაში რჩება' : '; იქ არსებული ტვირთები და მოვალეობები არ იცვლება') + (x.off ? '. დასვენების/შეკეთების მონიშვნა ახალ კომპანიაში არ გადადის' : '') + '.</small></p>' +
+    '<div class="u-fields" style="margin-top:14px"><label class="u-field" for="u-dr-move-disp">დისპეჩერი ' + h(toCode) + '-ში<select id="u-dr-move-disp"' + (busy ? ' disabled' : '') + '><option value=""' + (M.disp ? '' : ' selected') + '>' + h(drReactNeed(x, T) ? '— აირჩიე დისპეჩერი —' : T.row ? 'არ შეიცვალოს (' + keep + ')' : 'მიუნიჭებელი') + '</option>' +
+      drDispOptions(toCode, null).map(function (n) { return '<option value="' + h(n) + '"' + (n === M.disp ? ' selected' : '') + '>' + h(n) + '</option>'; }).join('') + '</select></label>' +
+    (T.kind === 'name' || M.phase === 'adopt' ? '<label class="u-check u-wide" for="u-dr-move-same"><input type="checkbox" id="u-dr-move-same"' + (M.same ? ' checked' : '') + (busy ? ' disabled' : '') + '>ვადასტურებ: ეს იგივე მძღოლია — გამოიყენე ' + h(toCode) + '-ის არსებული ჩანაწერი</label>' : '') + '</div>' +
+    (M.err ? '<p class="u-err-text" role="alert">' + h(M.err) + '</p>' : '') +
+    '<div class="u-editorfoot"><button type="button" class="u-btn" data-u-dr-move-close' + (busy ? ' disabled' : '') + '>გაუქმება</button><button type="button" class="u-btn u-primary" data-u-dr-move-go' + (busy ? ' disabled' : '') + '>' + (busy ? 'გადაყავს…' : 'გადაყვანა ' + h(toCode) + '-ში') + '</button></div></div>';
+}
+async function drMoveGo() {
+  var M = DR.move, x = M && drFind(M.id); if (!x || M.phase === 'busy') return;
+  drReadMove();
+  var T = drMoveTarget(x, M.to);
+  if ((T.kind === 'name' || M.phase === 'adopt') && !M.same) { M.err = 'ჯერ დაადასტურე, რომ ეს იგივე მძღოლია — ან გააუქმე და მძღოლს განსხვავებული სახელი მიეცი.'; return drRepaint(); }
+  if (drReactNeed(x, T) && !M.disp) { M.err = DR_REACT_NEED; return drRepaint(); }   /* owner 2026-12-07: a transfer that switches a record on needs a chosen dispatcher */
+  M.phase = 'busy'; M.err = ''; drRepaint();
+  var r = null, fail = '';
+  try { r = await sb.rpc('driver_transfer_v1', { p_from_company_id: x.co, p_name: x.name, p_to_company_id: M.to, p_dispatcher: M.disp || null, p_adopt_same_name: !!M.same, p_note: null }); }
+  catch (e) { r = { error: e }; }
+  if (DR.move !== M) return;
+  if (r.error) { if (uMissing(r.error)) DR.rpcMissing = true; fail = uMissing(r.error) ? DR_NO_RPC : 'ვერ გადავიდა: ' + uErr(r.error) + ' · არაფერი შეცვლილა.'; }
+  else if (!r.data || r.data.ok !== true) {
+    var why = r.data && r.data.reason;
+    if (why === 'same_name_unlinked') { M.phase = 'adopt'; M.same = false; M.err = uCoCode(M.to) + '-ში უკვე არის ჩანაწერი იმავე სახელით. თუ ეს იგივე მძღოლია, მონიშნე დადასტურება და სცადე ხელახლა.'; return drRepaint(); }
+    fail = why === 'dispatcher_required' ? DR_REACT_NEED : why === 'dispatcher_invalid' ? 'ეს დისპეჩერი ' + uCoCode(M.to) + '-ში აქტიური ანგარიშით არ ჩანს — აირჩიე სხვა.'
+      : why === 'name_active_elsewhere' ? 'იმავე სახელით მძღოლი აქტიურია კომპანიაში ' + (r.data.code || '?') + ' და დადასტურებული არ არის, რომ ეს იგივე ადამიანია. ჯერ იქ გამორთე „მუშაობს“ ან იქიდან გადაიყვანე.'
+      : why === 'not_found' ? 'ჩანაწერი ვეღარ მოიძებნა — სია განახლდა.' : 'ვერ გადავიდა (' + (why || 'უცნობი პასუხი') + ') · არაფერი შეცვლილა.';
+    if (why === 'not_found') { try { await uRosterSync(); } catch (e2) {} if (DR.move !== M) return; }
+  }
+  if (fail) { M.phase = M.phase === 'busy' ? 'ask' : M.phase; M.err = fail; return render(); }
+  /* the server's answer IS the result: both rows go into the store now, the message is shown now */
+  var v = r.data, drv = v.driver || {};
+  (v.deactivated || []).forEach(function (o) { drLegacyPatch(o.company_id, o.name, { active: false }); uPutDriver({ company_id: o.company_id, name: o.name, active: false }); });
+  drLegacyPatch(drv.company_id, drv.name, drv); uPutDriver(drv);
+  DR.move = null; DR.edit = null; DR.draft = null;
+  feedback(x.name + ' — გადაყვანილია: ' + x.code + ' → ' + uCoCode(M.to) + (v.created ? ' (შეიქმნა ახალი ჩანაწერი)' : ' (ჩაირთო არსებული ჩანაწერი)') + '. ' + x.code + '-ის ჩანაწერი ისტორიაშია.');
+  render();
+  uAfterSave(M.to, x.name + ' — გადაყვანა');
 }
 PAGES.drivers = {
   editing: function () { return DR.busy || !!(DR.move && DR.move.phase === 'busy') || !!(DR.add && DR.add.busy) || !!(DR.add && document.activeElement && document.activeElement.id === 'u-dr-add-name') || cvBusy() || regBusy() || !!(document.activeElement && /^u-dr-(add|link)-sdq$/.test(document.activeElement.id)); },
