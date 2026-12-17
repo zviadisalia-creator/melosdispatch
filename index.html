@@ -2321,11 +2321,33 @@ function driverStd_(name, day){
    ნაცვლად სიმბოლოები ჩანდა, და — რაც უარესია — ძებნა `waivOf_(kind, სახელი)`
    ვერასდროს პოულობდა ჩანაწერს, ამიტომ **დადასტურებული ახსნაც კი ვერ
    ამწვანებდა მძღოლის სტრიქონს**. აქვე ვშიფრავთ, ერთხელ და სამუდამოდ. */
+/* DOS-APPROVAL-01: what the dispatcher had on the screen when the box was opened. If management answered meanwhile, nothing is sent. */
+var WAIV_BOX=null;
+function waivBoxSet_(kind,subj,ex){ WAIV_BOX={k:kind+'|'+subj, ex:ex?{id:ex.id,company_id:ex.company_id,status:ex.status,requested_at:ex.requested_at,decided_at:ex.decided_at}:null}; }
+/* a returned explanation is sent again as the answer to exactly the return that was on the screen; the server checks it in the same step */
+async function lwResend_(w,reason){
+  var r=await sb.rpc('explanation_resend_v1',{p_company_id:w.company_id,p_id:w.id,p_reason:reason,p_answers:{requested_at:w.requested_at,decided_at:w.decided_at}});
+  if(r.error) return {data:null,error:r.error};
+  var why=r.data?(r.data.ok===true?'ok':r.data.reason):'empty';
+  if(why!=='ok') return {data:null,error:{code:(why==='changed'||why==='not_returned'||why==='not_found')?'PGRST116':'LW',message:'explanation not sent again: '+why}};
+  return {data:{id:r.data.id,status:'pending'},error:null};
+}
+async function waivBoxChanged_(kind,subj,day){
+  try{ await loadWaivers(); }catch(e){ console.error(e); }
+  var ex=waivOf_(kind,subj,day), box=document.getElementById('_waiv'), t=document.getElementById('_wtxt'), st=ex?ex.status:'';
+  waivBoxSet_(kind,subj,ex);
+  var msg=st==='rejected'?('მენეჯმენტმა ეს ახსნა ამასობაში დააბრუნა'+(ex.decision_note?(': „'+ex.decision_note+'“'):'')+'. ახალი ტექსტი არ გაგზავნილა — გაითვალისწინე შენიშვნა და გაგზავნე თავიდან.')
+    : st==='approved'?'მენეჯმენტმა ეს ახსნა ამასობაში დაადასტურა — ახალი ტექსტი არ გაგზავნილა.'
+    : 'ეს ახსნა ამასობაში შეიცვალა — ახალი ტექსტი არ გაგზავნილა. გადახედე და გაგზავნე თავიდან.';
+  if(st==='approved' || !box || !t){ if(box) box.remove(); toast(msg); render(); return; }
+  var m=document.getElementById('_wmsg'); if(!m){ m=document.createElement('div'); m.id='_wmsg'; m.setAttribute('role','alert'); m.style.cssText='margin-bottom:10px;color:var(--crit);font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere'; t.parentNode.insertBefore(m,t); }
+  m.textContent=msg; render();
+}
 function waivAsk(kind, encSubj, label){
   var subj=decodeURIComponent(encSubj||'');
   var day=ymd_(nextWorkDay_());
   var ex=waivOf_(kind,subj,day);
-  var cur=ex?ex.reason:'';
+  var cur=ex?ex.reason:''; waivBoxSet_(kind,subj,ex);
   var box=document.getElementById('_waiv');
   if(!box){ box=document.createElement('div'); box.id='_waiv';
     box.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9998;display:flex;align-items:center;justify-content:center;padding:20px';
@@ -2348,17 +2370,19 @@ async function waivSend(kind, encSubj){
            reason:txt.trim(), status:'pending', requested_at:new Date().toISOString(), requested_by:USER.email,
            decided_at:null, decided_by:null, decision_note:null};
   try{
-    var ex=waivOf_(kind,subj,day);
+    var ex=waivOf_(kind,subj,day), seen=(WAIV_BOX&&WAIV_BOX.k===kind+'|'+subj)?WAIV_BOX.ex:ex;
+    if(!!ex!==!!seen || (ex && (ex.status!==seen.status || ex.requested_at!==seen.requested_at || (ex.decided_at||null)!==(seen.decided_at||null)))) return waivBoxChanged_(kind,subj,day);
     // WAIVER-RESUBMIT-20260921: require an actual saved row; RLS may silently affect zero rows.
-    var res = (kind==='rate') ? await rateSend_(row, subj)   /* DOS-RPM-SHORT-LOAD-001 r3: routed by the server's row, not the local list */
-            : ex ? await sb.from('load_waivers').update({reason:row.reason,status:'pending',requested_at:row.requested_at,requested_by:row.requested_by,decided_at:null,decided_by:null,decision_note:null}).eq('id',ex.id).eq('company_id',row.company_id).eq('dispatcher_name',row.dispatcher_name).eq('status',ex.status).select('id,status').single()
+    var res = (kind==='rate') ? await rateSend_(row, subj, ex)   /* DOS-RPM-SHORT-LOAD-001 r3: routed by the server's row, not the local list */
+            : (ex && ex.status==='rejected') ? await lwResend_(seen, row.reason)
+            : ex ? await sb.from('load_waivers').update({reason:row.reason,status:'pending',requested_at:row.requested_at,requested_by:row.requested_by,decided_at:null,decided_by:null,decision_note:null}).eq('id',ex.id).eq('company_id',row.company_id).eq('dispatcher_name',row.dispatcher_name).eq('status',ex.status).eq('requested_at',ex.requested_at).select('id,status').single()
                  : await sb.from('load_waivers').insert(row).select('id,status').single();
     if(res.error) throw res.error;
     if(!res.data || !res.data.id || res.data.status!=='pending') throw new Error('Waiver was not saved');
     await loadWaivers();
     var b=document.getElementById('_waiv'); if(b) b.remove();
     toast('მოთხოვნა გაგზავნილია ✓'); render();
-  }catch(e){ console.error(e); toast('ვერ გაიგზავნა'); }
+  }catch(e){ console.error(e); if(e && (e.code==='PGRST116' || e.code==='23505')) return waivBoxChanged_(kind,subj,day); toast('ვერ გაიგზავნა'); }
 }
 /* SC-REPAIR-004: distinguish completed document work from a one-day exception. */
 function waivDocChoose_(w){
@@ -6474,36 +6498,37 @@ function rateChip_(x, tday){
 /* r3 (review R2-02): a new or repeated request is routed by the request row as the server has it NOW (a fresh read), never by the
    local list: none -> insert; pending / rejected -> back to pending (the update policy's own path); approved -> the server function,
    which accepts it only while the approval is stale (rate_waiver_rerequest). */
-async function rateSend_(row, subj){
-  var f = await sb.from('load_waivers').select('id,status').eq('company_id', row.company_id).eq('dispatcher_name', row.dispatcher_name)
+async function rateSend_(row, subj, seen){
+  var f = await sb.from('load_waivers').select('id,status,requested_at').eq('company_id', row.company_id).eq('dispatcher_name', row.dispatcher_name)
     .eq('work_day', row.work_day).eq('kind', 'rate').eq('order_number', subj).maybeSingle();
   if(f.error) return { data: null, error: f.error };
+  if(seen ? (!f.data || f.data.status !== seen.status || f.data.requested_at !== seen.requested_at) : !!f.data) return { data: null, error: { code: 'PGRST116', message: 'explanation changed meanwhile' } };   /* DOS-APPROVAL-01 */
   if(!f.data) return await sb.from('load_waivers').insert(row).select('id,status').single();
-  if(f.data.status === 'pending' || f.data.status === 'rejected')
+  if(f.data.status === 'rejected') return await lwResend_(seen, row.reason);
+  if(f.data.status === 'pending')
     return await sb.from('load_waivers').update({ reason: row.reason, status: 'pending', requested_at: row.requested_at, requested_by: row.requested_by, decided_at: null, decided_by: null, decision_note: null })
-      .eq('id', f.data.id).eq('company_id', row.company_id).eq('dispatcher_name', row.dispatcher_name).eq('status', f.data.status).select('id,status').single();
+      .eq('id', f.data.id).eq('company_id', row.company_id).eq('dispatcher_name', row.dispatcher_name).eq('status', f.data.status).eq('requested_at', f.data.requested_at).select('id,status').single();
   var r = await sb.rpc('rate_waiver_rerequest', { p_company_id: row.company_id, p_disp: row.dispatcher_name, p_work_day: row.work_day, p_order: subj, p_reason: row.reason });
   if(r.error) return { data: null, error: r.error };
   if(!r.data || r.data.ok !== true) return { data: null, error: new Error('rate re-request refused: ' + ((r.data && r.data.reason) || 'unknown')) };
   return { data: { id: r.data.id, status: 'pending' }, error: null };
 }/* management decision on a rate request: only through rate_waiver_decide, bound to the terms the case view showed (RATE_SHOWN) */
-async function rateDecide_(w, status){
+async function rateDecide_(w, status, seen){
   var note = '';
   if(status === 'rejected'){ note = prompt('რატომ არ დასტურდება? (დისპეჩერი ამას დაინახავს)') || ''; if(!note.trim()){ toast('მიზეზი საჭიროა'); return; } }
   var exp = status === 'approved' ? (RATE_SHOWN[w.id] || null) : null;
   if(status === 'approved' && !exp){ toast('განაკვეთის ახსნის დასადასტურებლად გახსენი ის „ცვლების“ გვერდზე — იქ ჩანს მიმდინარე ფასი, მილები და მინიმუმი.'); return; }
   try{
-    var res = await sb.rpc('rate_waiver_decide', { p_company_id: w.company_id, p_waiver_id: w.id, p_decision: status, p_note: note || null, p_expected: exp });
+    var res = await sb.rpc('explanation_decide_v1', { p_company_id: w.company_id, p_id: w.id, p_decision: status, p_note: note || null, p_reviewed: seen, p_terms: exp });
     if(res.error) throw res.error;
-    var r = res.data || {};
-    if(r.ok !== true) toast(r.reason === 'stale' ? 'ტვირთის პირობები შეიცვალა — გადახედე ახალ ციფრებს და ხელახლა დაადასტურე' : r.reason === 'not_pending' ? 'ეს მოთხოვნა უკვე განხილულია'
-      : r.reason === 'not_in_plan' ? 'ეს ტვირთი იმ დღის გეგმაში აღარ არის' : 'ვერ შეინახა');
-    else toast(status === 'approved' ? 'დადასტურდა ✓' : 'დაბრუნდა');
+    var r = res.data || {}, why = r.ok === true ? 'ok' : (r.reason || 'unknown');
+    toast(lwWhy_(why, status));
   }catch(e){ console.error(e); toast('ვერ შეინახა'); }
   delete RATE_SHOWN[w.id]; RATE_CTX_GEN++;
   try{ await mgiLoad_(true); }catch(e){}
+  if(why === 'changed') lwFresh_(w.id, seen, r.current);
   if(w.company_id === COID()){ try{ await loadWaivers(); }catch(e){ console.error(e); } }
-  render();
+  render(); return why;
 }
 /* the older board (view-as) */
 function rateLegacyHtml_(RT, gRate, tday){
@@ -11245,32 +11270,47 @@ function mgiShifts_(day) {
   });
   return out;
 }
-async function mgiDecide_(id, co, status) {
+/* DOS-APPROVAL-01: a decision is bound to the version written into the card on the screen, never to the newest one in memory. */
+function lwVer_(w) { return encodeURIComponent(JSON.stringify({ reason: w.reason, requested_at: w.requested_at })).replace(/'/g, '%27'); }
+function lwSeen_(el) { var e = el && el.closest ? el.closest('[data-lw-ver]') : null; try { return e ? JSON.parse(decodeURIComponent(e.getAttribute('data-lw-ver'))) : null; } catch (x) { return null; } }
+function lwWhy_(why, status) {
+  return why === 'swapped' ? 'დისპეჩერმა ეს ახსნა ახლახან შეცვალა. წაიკითხე ახალი ტექსტი და მერე გადაწყვიტე.'
+    : why === 'ok' ? (status === 'approved' ? 'დადასტურდა ✓' : 'დაბრუნდა')
+    : why === 'changed' ? 'დისპეჩერმა ახსნა შეცვალა — გადაწყვეტილება არ შენახულა. წაიკითხე ახალი ტექსტი და გადაწყვიტე თავიდან.'
+    : why === 'already_decided' || why === 'not_pending' ? 'ეს მოთხოვნა უკვე განხილულია'
+    : why === 'version_required' ? 'გახსენი ახსნა, წაიკითხე და გადაწყვიტე იქიდან'
+    : why === 'stale' ? 'ტვირთის პირობები შეიცვალა — გადახედე ახალ ციფრებს და ხელახლა დაადასტურე'
+    : why === 'not_in_plan' ? 'ეს ტვირთი იმ დღის გეგმაში აღარ არის' : 'ვერ შეინახა';
+}
+/* older list, one click decides: if a refresh replaces the text of a row already shown, the buttons wait until the manager confirms reading it */
+var LW_DRAWN = {};
+function lwDrawn_(w) { var v = lwVer_(w), d = LW_DRAWN[w.id]; if (!d) { LW_DRAWN[w.id] = { v: v, chg: false }; return false; } if (d.v !== v) { d.v = v; d.chg = true; } return d.chg; }
+function lwRead_(id) { if (LW_DRAWN[id]) LW_DRAWN[id].chg = false; rCloses(); }
+/* a list read that had started before the change may still show the old text: the server's answer carries the current one */
+function lwFresh_(id, seen, cur) { var n = cur && (MGI.waivers || []).filter(function (x) { return x.id === id; })[0]; if (n && n.status === 'pending' && n.reason === seen.reason && n.requested_at === seen.requested_at) { n.reason = cur.reason; n.requested_at = cur.requested_at; } }
+async function mgiDecide_(id, co, status, seen) {
   if (!mgiActive_()) return;
   if (!mgiCo_(co)) { toast('ამ კომპანიის მოთხოვნის განხილვის უფლება არ გაქვს'); return; }
   var w = MGI.waivers.filter(function (x) { return x.id === id && x.company_id === co; })[0];
   if (!w) { toast('მოთხოვნა ვერ მოიძებნა — სია განახლდა'); await mgiLoad_(true); render(); return; }
   if (w.status !== 'pending') { toast('ეს მოთხოვნა უკვე განხილულია'); return; }
-  if (w.kind === 'rate') return rateDecide_(w, status);   /* DOS-RPM-SHORT-LOAD-001 r2: bound to the reviewed terms (D-RPM-4) */
+  if (!seen) { toast(lwWhy_('version_required')); return 'version_required'; }
+  if (w.kind === 'rate') return rateDecide_(w, status, seen);   /* DOS-RPM-SHORT-LOAD-001 r2: bound to the reviewed terms (D-RPM-4) */
   var note = '';
   if (status === 'rejected') {
     note = prompt('რატომ არ დასტურდება? (დისპეჩერი ამას დაინახავს)') || '';
     if (!note.trim()) { toast('მიზეზი საჭიროა'); return; }
   }
   try {
-    var res = await sb.from('load_waivers')
-      .update({ status: status, decided_at: new Date().toISOString(), decided_by: USER.email, decision_note: note || null })
-      .eq('id', id).eq('company_id', co).eq('status', 'pending')     /* this request, its company, only while still pending */
-      .select('id,status,company_id');
+    var res = await sb.rpc('explanation_decide_v1', { p_company_id: co, p_id: id, p_decision: status, p_note: note || null, p_reviewed: seen });   /* this version of this request, only while still pending */
     if (res.error) throw res.error;
-    var row = (res.data || [])[0];
-    if (!row) toast('ეს მოთხოვნა ამასობაში შეიცვალა — სია განახლდა');
-    else if (row.id !== id || row.company_id !== co || row.status !== status) throw new Error('Waiver decision was not saved');
-    else toast(status === 'approved' ? 'დადასტურდა ✓' : 'დაბრუნდა');
+    var r = res.data || {}, why = r.ok === true ? 'ok' : (r.reason || 'unknown');
+    toast(lwWhy_(why, status));
   } catch (e) { console.error(e); toast('ვერ შეინახა'); }
   await mgiLoad_(true);
+  if (why === 'changed') lwFresh_(id, seen, r.current);
   if (co === COID()) { try { await loadWaivers(); } catch (e) { console.error(e); } }   /* keep this company's screens in step */
-  render();
+  render(); return why;
 }
 /* the older single-company decision entry point: always by the request's own company, never the global selector */
 waivDecide = async function (id, status) {
@@ -11296,7 +11336,7 @@ rCloses = function () {
   var closedN = shifts.filter(function (s) { return s.closed; }).length, open = shifts.filter(function (s) { return !s.closed; });
   var wrow = function (w, withAct) {
     var age = Math.round((Date.now() - Date.parse(w.requested_at)) / 36e5), old21 = w.status === 'pending' && String(w.work_day || '') < addDays_(ymd_(new Date()), -21);
-    return "<tr data-co='" + esc(mgiCode_(w.company_id)) + "' data-id='" + esc(w.id) + "'>" +
+    return "<tr data-co='" + esc(mgiCode_(w.company_id)) + "' data-id='" + esc(w.id) + "' data-lw-ver='" + lwVer_(w) + "'>" +
       "<td style='white-space:nowrap'><span class='chip'>" + esc(mgiCode_(w.company_id)) + "</span><div class='muted' style='font-size:11.5px'>" + gd(w.work_day) + "</div>" +
         (old21 ? "<span class='chip r' title='21 დღეზე ძველი, ჯერ კიდევ პასუხის მოლოდინში' style='margin-top:3px'>ძველი</span>" : '') + "</td>" +
       "<td><b>" + esc(w.dispatcher_name) + "</b><div style='font-size:12px'>" + mgiDriversHtml_(w) + "</div></td>" +
@@ -11305,9 +11345,11 @@ rCloses = function () {
       "<td style='max-width:290px'>" + esc(w.reason) +
         (w.decision_note ? ("<div class='muted' style='font-size:11.5px;color:var(--crit)'>პასუხი: " + esc(w.decision_note) + "</div>") : '') + "</td>" +
       "<td class='muted' style='font-size:12px;white-space:nowrap'>" + (age < 24 ? (age + ' სთ წინ') : (Math.round(age / 24) + ' დღის წინ')) + "<br>" + esc(String(w.requested_by || '').split('@')[0]) + "</td>" +
-      (withAct
-        ? ("<td><div style='display:flex;flex-direction:column;gap:4px'><button class='fixbtn' style='background:var(--good);color:#fff;border-color:var(--good)' onclick=\"mgiDecide_('" + esc(w.id) + "','" + esc(w.company_id) + "','approved')\">დადასტურება</button>" +
-           "<button class='fixbtn' onclick=\"mgiDecide_('" + esc(w.id) + "','" + esc(w.company_id) + "','rejected')\">დაბრუნება</button></div></td>")
+      (withAct && lwDrawn_(w)
+        ? ("<td style='max-width:220px'><div role='alert' data-lw-swapped style='color:var(--crit);font-size:12px;margin-bottom:6px;white-space:normal'>" + esc(lwWhy_('swapped')) + "</div><button class='fixbtn' onclick=\"lwRead_('" + esc(w.id) + "')\">წავიკითხე</button></td>")
+        : withAct
+        ? ("<td><div style='display:flex;flex-direction:column;gap:4px'><button class='fixbtn' style='background:var(--good);color:#fff;border-color:var(--good)' onclick=\"mgiDecide_('" + esc(w.id) + "','" + esc(w.company_id) + "','approved',lwSeen_(this))\">დადასტურება</button>" +
+           "<button class='fixbtn' onclick=\"mgiDecide_('" + esc(w.id) + "','" + esc(w.company_id) + "','rejected',lwSeen_(this))\">დაბრუნება</button></div></td>")
         : ("<td>" + (w.status === 'approved' ? "<span class='chip g'><span class='dot'></span>დადასტურებული</span>" : "<span class='chip r'><span class='dot'></span>დაბრუნებული</span>") +
            "<div class='muted' style='font-size:11.5px'>" + esc(String(w.decided_by || '').split('@')[0]) + "</div></td>")) + "</tr>";
   };
@@ -16503,6 +16545,7 @@ function shCaseHtml(w, hist) {
   return html + '</article>';
 }
 function shCaseDetail(w, hist) {
+  if (w.status === 'pending') { var v0 = lwVer_(w); if (!SH.first || SH.first.id !== w.id) SH.first = { id: w.id, v: v0 }; else if (SH.first.v !== v0) { SH.first.v = v0; SH.stale = { id: w.id, note: SH.stale && SH.stale.id === w.id ? SH.stale.note : '', why: 'swapped' }; } }   /* DOS-APPROVAL-01 */
   var B = U.by[w.company_id], l = (w.order_number && w.kind !== 'standard' && B) ? B.load[w.order_number] : null;
   var ctx = '<div class="u-case-ctx">' + (w.order_number && w.kind !== 'standard' ? '<span>ტვირთი <b>' + h(w.order_number) + '</b></span>' : '') + (l && l.vehicle ? '<span>' + h(l.vehicle) + '</span>' : '') + '<span>საკითხი <b>' + h(SH_KIND[w.kind] || w.kind) + '</b></span><span>გაგზავნა <b>' + h(uWhen(w.requested_at)) + '</b> · ' + h(w.requested_by || '') + '</span></div>';
   var right = '<h3>' + ic('files') + 'ტვირთი და მტკიცებულება</h3>';
@@ -16515,10 +16558,10 @@ function shCaseDetail(w, hist) {
     if (L && L.data && L.data[w.order_number]) right += '<div class="u-callout"><small>მიმდინარე შემოწმება სერვერზე · ' + h(uTzTime(L.at)) + '</small>' + shLegHtml('pu', L.data[w.order_number].pu) + shLegHtml('del', L.data[w.order_number].del) + '</div>';
     else right += '<button type="button" class="u-btn" data-u-probe="' + h(w.id) + '"' + (L && L.loading ? ' disabled' : '') + '>' + ic('refresh') + (L && L.loading ? 'იტვირთება…' : L && L.error ? 'ვერ ჩაიტვირთა — ხელახლა' : 'ტვირთის შემოწმება ახლა') + '</button>';
   }
-  var html = '<div class="u-case-detail">' + ctx + '<div class="u-case-grid"><div><h3>' + ic('message-square-text') + 'დისპეჩერის ახსნა</h3><p>' + h(w.reason || 'ტექსტი არ არის') + '</p></div><div>' + right + '</div></div>';
+  var html = '<div class="u-case-detail">' + ctx + (SH.stale && SH.stale.id === w.id && w.status === 'pending' ? '<div class="u-callout" role="alert" data-lw-changed style="margin-bottom:14px"><strong>' + h(lwWhy_(SH.stale.why)) + '</strong></div>' : '') + '<div class="u-case-grid"><div><h3>' + ic('message-square-text') + 'დისპეჩერის ახსნა</h3><p>' + h(w.reason || 'ტექსტი არ არის') + '</p></div><div>' + right + '</div></div>';
   if (w.status === 'pending') {
     var R = SH.review && SH.review.id === w.id ? SH.review : null;
-    html += '<div class="u-case-actions"><button type="button" class="u-btn u-primary" data-u-review="approve"' + ((R && R.busy) || (w.kind === 'rate' && !RATE_SHOWN[w.id]) ? ' disabled' : '') + '>' + ic('check') + 'დადასტურება</button><button type="button" class="u-btn" data-u-review="return"' + (R && R.busy ? ' disabled' : '') + '>' + ic('corner-up-left') + 'დაბრუნება</button><small>გადაწყვეტილება ეხება მხოლოდ ამ ახსნის საკითხს — ცვლას არ ხურავს</small></div>';
+    html += '<div class="u-case-actions" data-lw-ver="' + h(lwVer_(w)) + '"><button type="button" class="u-btn u-primary" data-u-review="approve"' + ((R && R.busy) || (w.kind === 'rate' && !RATE_SHOWN[w.id]) ? ' disabled' : '') + '>' + ic('check') + 'დადასტურება</button><button type="button" class="u-btn" data-u-review="return"' + (R && R.busy ? ' disabled' : '') + '>' + ic('corner-up-left') + 'დაბრუნება</button><small>გადაწყვეტილება ეხება მხოლოდ ამ ახსნის საკითხს — ცვლას არ ხურავს</small></div>';
     if (R) {
       var ctxLine = (SH_KIND[w.kind] || w.kind) + (w.order_number ? ' · ' + w.order_number : '') + ' · ' + uCoCode(w.company_id) + ' · ' + uDay(w.work_day);
       html += '<div class="u-confirm" id="u-review-panel" role="group" tabindex="-1"><h3>' + (R.action === 'approve' ? 'დავადასტუროთ ეს ახსნა?' : 'რა არის დასაზუსტებელი?') + '</h3><p class="u-muted">' + h(ctxLine) + '</p>' +
@@ -16563,9 +16606,10 @@ async function shDecide() {
   /* the decision itself is the existing writer mgiDecide_ (this request, its company, only while still pending). Its own text
      question for a returned request is answered with the note typed here. */
   var realPrompt = window.prompt, note = String(R.note || '').trim(), p;
-  try { if (R.action === 'return') window.prompt = function () { return note; }; p = mgiDecide_(w.id, w.company_id, R.action === 'approve' ? 'approved' : 'rejected'); } finally { window.prompt = realPrompt; }
-  try { await p; } catch (e) { console.error(e); feedback('გადაწყვეტილება ვერ შეინახა (' + uErr(e) + ').', true); }
-  SH.review = null; SH.caseOpen = null; SH.hist.at = 0;
+  try { if (R.action === 'return') window.prompt = function () { return note; }; p = mgiDecide_(w.id, w.company_id, R.action === 'approve' ? 'approved' : 'rejected', R.seen); } finally { window.prompt = realPrompt; }
+  var why = ''; try { why = await p; } catch (e) { console.error(e); feedback('გადაწყვეტილება ვერ შეინახა (' + uErr(e) + ').', true); }
+  SH.review = null; SH.hist.at = 0;
+  if (why === 'changed') { SH.stale = { id: w.id, note: note, why: 'changed' }; SH.caseOpen = w.id; } else { SH.stale = null; SH.caseOpen = null; }   /* DOS-APPROVAL-01: nothing was saved; the new text is on the screen, a typed note is kept as a draft */
   render();
 }
 
@@ -16754,9 +16798,9 @@ PAGES.shifts = {
     if (el.closest('[data-u-close-cancel]')) { if (SH.close && SH.close.phase === 'busy') return; SH.close = null; return shPaintBody(); }
     if ((a = el.closest('[data-u-close-go]'))) return shDoClose(a.getAttribute('data-u-close-go'));
     if ((a = el.closest('[data-u-case-jump]'))) { SH.view = 'awaiting'; SH.caseOpen = a.getAttribute('data-u-case-jump'); SH.open = null; SH.close = null; SH.q = ''; return render(); }
-    if ((a = el.closest('[data-u-case]'))) { var id = a.getAttribute('data-u-case'); SH.caseOpen = SH.caseOpen === id ? null : id; SH.review = null; return shPaintBody(); }
+    if ((a = el.closest('[data-u-case]'))) { var id = a.getAttribute('data-u-case'); SH.caseOpen = SH.caseOpen === id ? null : id; SH.review = null; SH.stale = null; SH.first = null; return shPaintBody(); }
     if ((a = el.closest('[data-u-probe]'))) { var w = (MGI.waivers || []).filter(function (x) { return x.id === a.getAttribute('data-u-probe'); })[0]; if (w) { shLegsLoad(w.company_id, [w.order_number], true).then(function () { if (MTAB === 'shifts') shPaintBody(); }); shPaintBody(); } return; }
-    if ((a = el.closest('[data-u-review]'))) { SH.review = { id: SH.caseOpen, action: a.getAttribute('data-u-review'), note: '', err: '', busy: false }; shPaintBody(); return shFocus(SH.review.action === 'return' ? 'u-review-note' : 'u-review-panel'); }
+    if ((a = el.closest('[data-u-review]'))) { SH.review = { id: SH.caseOpen, action: a.getAttribute('data-u-review'), note: SH.stale && SH.stale.id === SH.caseOpen ? SH.stale.note : '', err: '', busy: false, seen: lwSeen_(a) }; shPaintBody(); return shFocus(SH.review.action === 'return' ? 'u-review-note' : 'u-review-panel'); }
     if (el.closest('[data-u-review-cancel]')) { if (SH.review && SH.review.busy) return; SH.review = null; return shPaintBody(); }
     if (el.closest('[data-u-review-go]')) { var rw = SH.review && (MGI.waivers || []).filter(function (x) { return x.id === SH.review.id; })[0];   /* after a decision: that shift's evaluation and approvals are read again */
       return Promise.resolve(shDecide()).then(function () { if (!rw) return; delete SH.prev[shKey(rw.company_id, rw.dispatcher_name, rw.work_day)]; if (SH.wv[rw.work_day]) SH.wv[rw.work_day].at = 0; if (MTAB === 'shifts') render(); }); }
