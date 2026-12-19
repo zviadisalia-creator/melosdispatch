@@ -15325,6 +15325,102 @@ INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
 DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE. -->
+<style id="fr-css">
+/* Stage 3: "financial results" inside the management Dispatchers section. The page's own tokens, panels, buttons and search are reused; nothing here styles another page. */
+body.uim #u-team .frBar1 { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; margin: 0 0 16px; }
+body.uim #u-team .frTime { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; min-width: 0; }
+body.uim .frSeg { display: inline-flex; flex-wrap: wrap; border: 1px solid #bcc9b3; border-radius: 8px; overflow: hidden; background: var(--u-panel); }
+body.uim .frSeg button { border: 0; border-right: 1px solid #bcc9b3; background: transparent; color: var(--u-text); font: inherit; font-size: 13px; padding: 8px 13px; min-height: 38px; cursor: pointer; }
+body.uim .frSeg button:last-child { border-right: 0; }
+body.uim .frSeg button[aria-pressed="true"] { background: var(--u-green); color: var(--u-on); font-weight: 600; }
+body.uim .frSeg button:focus-visible, body.uim #u-team .frWho:focus-visible, body.uim .frLink:focus-visible { outline: 2px solid var(--u-green); outline-offset: -2px; }
+body.uim #u-team .frNav { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+body.uim #u-team .frNav .u-btn { min-height: 38px; }
+body.uim #u-team .frNav label { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--u-muted); }
+body.uim #u-team .frNav input[type="date"] { min-height: 38px; padding: 6px 8px; border: 1px solid #bcc9b3; border-radius: 8px; background: var(--u-panel); color: var(--u-text); font: inherit; }
+body.uim #u-team .frAt { position: relative; min-height: 38px; padding: 0 12px; border: 1px solid #bcc9b3; border-radius: 8px; background: var(--u-panel); cursor: pointer; }
+body.uim #u-team .frAt b { font-size: 14px; color: var(--u-text); white-space: nowrap; }
+body.uim #u-team .frAt input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; border: 0; padding: 0; }
+body.uim #u-team .frCover { display: flex; gap: 12px; align-items: flex-start; padding: 12px 16px; margin: 0 0 16px; border: 1px solid #bcc9b3; border-radius: 8px; background: var(--u-detail, var(--u-panel)); color: var(--u-text); font-size: 13px; line-height: 1.6; }
+body.uim #u-team .frCover p { margin: 0 0 4px; overflow-wrap: anywhere; }
+body.uim #u-team .frCover .frTz, body.uim .frHint, body.uim #u-team .frNoteEnd { color: var(--u-muted); font-size: 12.5px; line-height: 1.6; margin: 6px 0 0; overflow-wrap: anywhere; }
+body.uim #u-team .frCards { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; margin: 0 0 16px; }
+body.uim #u-team .frCards.one { grid-template-columns: minmax(0, 1fr); }
+body.uim #u-team .frCard { border: 1px solid #bcc9b3; border-radius: 8px; background: var(--u-panel); padding: 16px 18px; min-width: 0; color: var(--u-text); }
+body.uim #u-team .frCard header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; margin: 0 0 10px; }
+body.uim #u-team .frCard h3 { margin: 0; font-size: 16px; }
+body.uim #u-team .frCard header span { color: var(--u-muted); font-size: 12.5px; }
+body.uim #u-team .frCard dl { display: grid; gap: 10px 18px; margin: 0 0 10px; }
+body.uim #u-team .frBig { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+body.uim #u-team .frTwo { grid-template-columns: repeat(2, minmax(0, 1fr)); padding-top: 10px; border-top: 1px solid var(--u-line); }
+body.uim #u-team .frCard dt { font-size: 12px; color: var(--u-muted); }
+body.uim #u-team .frCard dd { margin: 1px 0 0; font-size: 20px; font-weight: 650; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+body.uim #u-team .frTwo dd { font-size: 16px; }
+body.uim #u-team .frCard small { display: block; color: var(--u-muted); font-size: 12px; }
+body.uim #u-team .frLive, body.uim #u-team .frFoot { margin: 8px 0 0; font-size: 12.5px; line-height: 1.55; color: var(--u-text); overflow-wrap: anywhere; }
+body.uim #u-team .frFoot { color: var(--u-muted); }
+body.uim .frBar { display: flex; height: 6px; border-radius: 4px; overflow: hidden; background: var(--u-line); margin-top: 6px; min-width: 60px; }
+body.uim .frBar .s { background: var(--warn, #b7791f); } body.uim .frBar .o { background: var(--u-green); margin-left: auto; }
+body.uim #u-team .frTabs { margin: 0 0 12px; }
+body.uim #u-team .frBook { border: 1px solid #bcc9b3; border-radius: 8px; background: var(--u-panel); margin: 0 0 16px; overflow: hidden; color: var(--u-text); }
+body.uim #u-team .frTools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 12px 16px; border-bottom: 1px solid var(--u-line); }
+body.uim #u-team .frTools .search { flex: 1 1 220px; min-width: 0; }
+body.uim #u-team .frTitle { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding: 13px 16px; border-bottom: 1px solid var(--u-line); }
+body.uim #u-team .frTitle h3 { margin: 0; font-size: 15px; } body.uim #u-team .frTitle span { color: var(--u-muted); font-size: 12.5px; }
+body.uim #u-team .frRow { display: grid; grid-template-columns: 34px minmax(190px, 2.1fr) repeat(6, minmax(84px, 1fr)); gap: 6px 12px; align-items: center; padding: 10px 16px; border-top: 1px solid var(--u-line); font-size: 13.5px; font-variant-numeric: tabular-nums; }
+body.uim #u-team .frRow.frDrv { grid-template-columns: minmax(170px, 1.6fr) repeat(4, minmax(84px, 1fr)) minmax(160px, 2fr); }
+body.uim #u-team .frRow:first-child { border-top: 0; }
+body.uim #u-team .frHead { font-size: 12px; color: var(--u-muted); font-weight: 600; background: var(--u-strip, transparent); }
+body.uim #u-team .frRow > span { min-width: 0; overflow-wrap: anywhere; }
+body.uim #u-team .frRow small { display: block; color: var(--u-muted); font-size: 11.5px; }
+body.uim #u-team .frWho { border: 0; background: transparent; padding: 4px 0; text-align: left; font: inherit; color: var(--u-text); cursor: pointer; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; min-height: 38px; }
+body.uim #u-team .frWho b { font-weight: 650; text-decoration: underline; text-decoration-color: var(--u-line); text-underline-offset: 3px; overflow-wrap: anywhere; }
+body.uim #u-team .frPick { display: grid; place-items: center; min-height: 38px; cursor: pointer; } body.uim #u-team .frPick input { width: 17px; height: 17px; }
+body.uim .pos { color: var(--good, #2c7a4b); } body.uim .neg { color: var(--crit, #b3261e); }
+body.uim .frChip { display: inline-block; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--u-line); background: var(--u-detail, transparent); color: var(--u-text); font-size: 11.5px; line-height: 1.6; font-weight: 600; white-space: nowrap; }
+body.uim .frChip.co { background: transparent; color: var(--u-muted); } body.uim .frChip.warn { border-color: var(--warn, #b7791f); color: var(--warn, #b7791f); }
+body.uim .frChip.stop { border-color: var(--crit, #b3261e); color: var(--crit, #b3261e); } body.uim .frChip.live { border-color: var(--u-green); color: var(--u-green); } body.uim .frChip.soft { color: var(--u-muted); }
+body.uim #u-team .frMarks { display: flex; flex-wrap: wrap; gap: 4px; }
+body.uim #u-team .frBack { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 14px; } body.uim #u-team .frBack h2 { margin: 0; font-size: 19px; color: var(--u-text); }
+body.uim #u-team .frPair { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; }
+body.uim .frScroll { overflow-x: auto; }
+body.uim .frMatrix, body.uim .frTable { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; color: var(--u-text); }
+body.uim .frMatrix th, body.uim .frMatrix td, body.uim .frTable th, body.uim .frTable td { padding: 8px 12px; border-top: 1px solid var(--u-line); text-align: left; vertical-align: top; }
+body.uim .frMatrix thead th, body.uim .frTable thead th { border-top: 0; font-size: 12px; color: var(--u-muted); font-weight: 600; white-space: nowrap; }
+body.uim .frMatrix thead th.sel { color: var(--u-text); box-shadow: inset 0 -2px 0 var(--u-green); }
+body.uim .frMatrix td, body.uim .frMatrix thead th + th { text-align: right; white-space: nowrap; } body.uim .frMatrix td small, body.uim .frMatrix th small, body.uim .frTable td small { display: block; color: var(--u-muted); font-size: 11px; font-weight: 500; }
+body.uim .frMatrix td.met { color: var(--good, #2c7a4b); font-weight: 600; } body.uim .frMatrix td.below { color: var(--crit, #b3261e); font-weight: 600; } body.uim .frMatrix td.open { color: var(--warn, #b7791f); } body.uim .frMatrix td.none { color: var(--u-muted); }
+body.uim .frTable .num { text-align: right; white-space: nowrap; } body.uim .frTable tr.sel td { background: var(--u-hover, transparent); } body.uim .frTable tr.off td { color: var(--u-muted); }
+body.uim .frLink { border: 0; background: transparent; padding: 0; font: inherit; color: var(--u-text); text-decoration: underline; text-decoration-color: var(--u-line); text-underline-offset: 3px; cursor: pointer; text-align: left; }
+body.uim #u-team .frStreak { list-style: none; margin: 0; padding: 0; } body.uim #u-team .frStreak li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; padding: 9px 16px; border-top: 1px solid var(--u-line); font-size: 13px; }
+body.uim #u-team .frStreak li:first-child { border-top: 0; } body.uim #u-team .frStreak span { color: var(--u-muted); } body.uim #u-team .frBook > .frHint { padding: 10px 16px 12px; margin: 0; }
+body.uim #u-team .frIssues { list-style: none; margin: 0; padding: 0; }
+body.uim #u-team .frIssues li { display: grid; grid-template-columns: minmax(170px, 1.1fr) minmax(0, 2.4fr) auto auto; gap: 6px 14px; align-items: center; padding: 11px 16px; border-top: 1px solid var(--u-line); font-size: 13px; line-height: 1.55; }
+body.uim #u-team .frIssues li:first-child { border-top: 0; } body.uim #u-team .frIssues li.open { box-shadow: inset 3px 0 0 var(--crit, #b3261e); }
+body.uim #u-team .frIssues li > div { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; } body.uim #u-team .frIssues small { flex-basis: 100%; color: var(--u-muted); font-size: 12px; }
+body.uim #u-team .frIssues p { margin: 0; overflow-wrap: anywhere; } body.uim #u-team .frIssues .num { font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
+body.uim dialog.frDlg { border: 1px solid #bcc9b3; border-radius: 10px; padding: 0; width: min(880px, calc(100vw - 24px)); max-height: 90dvh; background: var(--u-panel); color: var(--u-text); font: inherit; }
+body.uim dialog.frDlg::backdrop { background: rgba(20, 35, 28, .38); }
+body.uim dialog.frDlg > header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 14px 18px; border-bottom: 1px solid var(--u-line); position: sticky; top: 0; background: var(--u-panel); }
+body.uim dialog.frDlg h3 { margin: 0 0 3px; font-size: 17px; } body.uim dialog.frDlg header span { color: var(--u-muted); font-size: 12.5px; display: flex; flex-wrap: wrap; gap: 6px; }
+body.uim dialog.frDlg .frDlgBody { padding: 12px 18px 18px; overflow: auto; max-height: calc(90dvh - 70px); }
+body.uim dialog.frDlg h4 { margin: 14px 0 6px; font-size: 13.5px; }
+body.uim .frProg { border: 1px solid var(--u-green); border-radius: 8px; padding: 12px 14px; margin: 0 0 6px; } body.uim .frProg h4 { margin: 0 0 8px; }
+body.uim .frProg dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px 16px; margin: 0; } body.uim .frProg dt { font-size: 12px; color: var(--u-muted); } body.uim .frProg dd { margin: 0; font-size: 16px; font-weight: 650; font-variant-numeric: tabular-nums; }
+body.uim .frDays { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; } body.uim .frDays div { border: 1px solid var(--u-line); border-radius: 8px; padding: 8px 10px; } body.uim .frDays span { display: block; font-size: 12px; color: var(--u-muted); } body.uim .frDays b { font-variant-numeric: tabular-nums; }
+@media (max-width: 860px) {
+  body.uim #u-team .frRow, body.uim #u-team .frRow.frDrv { grid-template-columns: 30px minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
+  body.uim #u-team .frRow.frDrv { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  body.uim #u-team .frHead { display: none; }
+  body.uim #u-team .frRow .frWho { grid-column: 2 / -1; } body.uim #u-team .frRow.frDrv .frWho, body.uim #u-team .frRow.frDrv .frMarks { grid-column: 1 / -1; }
+  body.uim #u-team .frRow > span[data-l]::before { content: attr(data-l); display: block; font-size: 11px; color: var(--u-muted); font-weight: 500; }
+  body.uim #u-team .frRow > span[data-l]:nth-of-type(odd) { grid-column: 2; }
+  body.uim #u-team .frRow.frDrv > span[data-l] { grid-column: auto; }
+  body.uim #u-team .frBig { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  body.uim #u-team .frIssues li { grid-template-columns: minmax(0, 1fr) auto; } body.uim #u-team .frIssues p { grid-column: 1 / -1; }
+  body.uim #u-team .frBar1 { align-items: stretch; } body.uim .frSeg button { padding: 8px 10px; }
+}
+</style>
 <style id="ws-css">
 /* Stage 2: a driver's working days in the driver profile of the Drivers page (full width, like the blocks above it); the existing tokens and buttons are reused */
 body.uim #driversWorkspace .wsBox { grid-column: 1 / -1; min-width: 0; margin: 0; padding: 12px var(--inset, 18px) 14px; border-top: 1px solid var(--record-rule, var(--u-line)); color: var(--u-text); font-size: 13px; line-height: 1.6; }
@@ -21758,6 +21854,373 @@ drEditorHtml = function (x) { var s = wsEditor0(x), i = s.lastIndexOf('<div clas
 drRowHtml = function (x) {
   var s = wsRow0(x); if (WS.off || !WS.by || x.d._unreg || !x.d.id || x.d.active === false) return s;
   return wsOn_(wsLines_(x), workToday_()) ? s : s.replace('</span>', '</span><small class="wsRowNone" data-ws-row="none" title="ამ მძღოლის სამუშაო დღეები ჯერ არ არის მითითებული — გახსენი და აირჩიე">სამუშაო დღეები მითითებული არ არის</small>');
+};
+/* DOS-DISPATCHER-FINANCIAL-RELEASE-01 · Stage 3 · the calculation behind "financial results" - no screen, no network. Money in whole cents.
+   One record = one driver in one Monday-Sunday week under the dispatcher stored on the loads (a "driver-week"). The only target basis the owner approved is the
+   driver's whole weekly target against a whole week, so: target figures exist only for whole weeks that are finished; a part of a week, a day, and the week
+   that is still running show gross and never a verdict. Shortfall and overachievement are taken per driver-week BEFORE anything is added up - one driver's
+   surplus never hides another's shortfall. Nothing here is a score: these are sums and counts. */
+var FRC = (function () {
+  var DAY = 864e5, dt = function (s) { return Date.parse(s + 'T12:00:00Z'); }, ymd = function (ms) { return new Date(ms).toISOString().slice(0, 10); };
+  var add = function (s, n) { return ymd(dt(s) + n * DAY); }, diff = function (a, b) { return Math.round((dt(b) - dt(a)) / DAY); }, wd = function (s) { return (new Date(dt(s)).getUTCDay() + 6) % 7; }, monday = function (s) { return add(s, -wd(s)); };
+  var month0 = function (s, n) { var d = new Date(dt(s)); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() + (n || 0)); return ymd(d.getTime()); };
+  /* the period of a mode around a day */
+  function bounds(mode, at) {
+    if (mode === 'day') return [at, at];
+    if (mode === 'week') { var a = monday(at); return [a, add(a, 6)]; }
+    var q = mode === 'quarter', m = month0(at, q ? -(new Date(dt(at)).getUTCMonth() % 3) : 0); return [m, add(month0(m, q ? 3 : 1), -1)];
+  }
+  function step(mode, from, to, at, dir) {
+    if (mode === 'custom') { var n = diff(from, to) + 1; return { at: add(from, dir * n), from: add(from, dir * n), to: add(to, dir * n) }; }
+    var t = mode === 'day' ? add(at, dir) : mode === 'week' ? add(at, 7 * dir) : month0(from, dir * (mode === 'quarter' ? 3 : 1)), b = bounds(mode, t); return { at: t, from: b[0], to: b[1] };
+  }
+  /* the weeks a period touches: whole (inside the period) or cut by one of its ends; "live" = today is inside the week (not finished); "ahead" = not begun */
+  function weeks(from, to, today) {
+    var out = []; for (var a = monday(from); a <= to; a = add(a, 7)) { var b = add(a, 6); out.push({ a: a, b: b, whole: a >= from && b <= to, lo: a < from ? from : a, hi: b > to ? to : b, live: today >= a && today <= b, ahead: a > today }); } return out;
+  }
+  /* sums over driver-weeks. comparable = a finished whole week with a target on record and nothing unresolved. */
+  function stat(rows) {
+    var ok = rows.filter(function (r) { return r.comparable; }), s = function (a, f) { return a.reduce(function (n, x) { return n + f(x); }, 0); }, uniq = function (a) { var o = {}; a.forEach(function (x) { o[x] = 1; }); return Object.keys(o).length; };
+    var p = s(ok, function (r) { return r.target; }), g = s(ok, function (r) { return r.gross; });
+    return { rows: rows.length, n: ok.length, target: p, gross: g, net: g - p, short: s(ok, function (r) { return Math.max(0, r.target - r.gross); }), over: s(ok, function (r) { return Math.max(0, r.gross - r.target); }),
+      met: ok.filter(function (r) { return r.gross >= r.target; }).length, below: ok.filter(function (r) { return r.gross < r.target; }).length,
+      drivers: uniq(rows.map(function (r) { return r.co + '|' + r.drv; })), driversOk: uniq(ok.map(function (r) { return r.co + '|' + r.drv; })), weeks: uniq(ok.map(function (r) { return r.w; })),
+      grossAll: s(rows, function (r) { return r.gross; }), open: rows.filter(function (r) { return r.open; }).length, noTarget: rows.filter(function (r) { return !r.open && !r.live && r.whole && r.target == null; }).length,
+      live: rows.filter(function (r) { return r.live; }).length, part: rows.filter(function (r) { return !r.whole; }).length,
+      grossOpen: s(rows.filter(function (r) { return r.open; }), function (r) { return r.gross; }), grossNoTarget: s(rows.filter(function (r) { return !r.open && !r.comparable; }), function (r) { return r.gross; }) };
+  }
+  var pct = function (n, d) { return d > 0 ? n * 100 / d : null; };
+  /* the target in force at the start of a week, from the history lines [target dollars | null, valid_from ISO, source] sorted by time; the week starts on its
+     Monday 00:00 America/Chicago (taken as 06:00 UTC; the summer hour changes nothing here) */
+  function targetOf(lines, w) {
+    var t0 = Date.parse(w + 'T06:00:00Z'), t1 = t0 + 7 * DAY, cur = null, inside = [];
+    (lines || []).forEach(function (l) { var at = Date.parse(l[1]); if (at <= t0) cur = l; else if (at < t1) inside.push(l); });
+    if (!cur) return { cents: null, why: (lines || []).length ? 'before' : 'none', changed: [] };          /* no line reaches back to this week's start */
+    var c = cur[0] == null ? null : Math.round(Number(cur[0]) * 100), ch = inside.map(function (l) { return l[0] == null ? null : Math.round(Number(l[0]) * 100); }).filter(function (x) { return x !== c; });
+    return { cents: c, why: c == null ? 'unset' : null, since: cur[1], source: cur[2], changed: ch };
+  }
+  /* the working days in force on a day: lines [days, effective_from, id] */
+  function scheduleOn(lines, day) { var b = null; (lines || []).forEach(function (l) { if (l[1] <= day && (!b || l[1] > b[1] || (l[1] === b[1] && l[2] > b[2]))) b = l; }); return b ? b[0] : null; }
+  /* the dispatcher the registry history names for a driver at the end of a day: lines [dispatcher | null, active, at ISO] sorted by time; undefined = no line that early */
+  function rosterOn(lines, day) { var t = Date.parse(add(day, 1) + 'T06:00:00Z'), b; (lines || []).forEach(function (l) { if (Date.parse(l[2]) <= t) b = l; }); return b ? (b[1] === false ? null : b[0]) : undefined; }
+  /* driver-weeks of a period from the server's facts (fin_results_v1) */
+  function build(F, from, to) {
+    var today = F.today, W = weeks(from, to, today), wOf = {}, code = {}, drvBy = {}, tg = {}, sc = {}, ros = {}, rows = {}, key = function (a) { return a.join('\u0001'); };
+    W.forEach(function (w) { wOf[w.a] = w; }); (F.companies || []).forEach(function (c) { code[c.id] = c.code; });
+    (F.drivers || []).forEach(function (d) { drvBy[key([d.co, d.name])] = d; });
+    (F.targets || []).forEach(function (t) { (tg[t[0]] = tg[t[0]] || []).push([t[1], t[2], t[3]]); });
+    (F.schedules || []).forEach(function (s) { (sc[s[0]] = sc[s[0]] || []).push([s[1], s[2], s[3]]); });
+    (F.roster || []).forEach(function (r) { var k = key([r[0], r[1]]); (ros[k] = ros[k] || []).push([r[2], r[3], r[4]]); });
+    var row = function (co, disp, drv, w) {
+      var k = key([co, disp || '', drv, w]), r = rows[k]; if (r) return r; var wk = wOf[w], d = drvBy[key([co, drv])] || null;
+      return (rows[k] = { id: k, co: co, code: code[co] || '?', disp: disp || null, drv: drv, driverId: d ? d.id : null, w: w, b: wk.b, whole: wk.whole, live: wk.live, lo: wk.lo, hi: wk.hi, gross: 0, grossWeek: 0, n: 0, days: {}, flags: {}, notes: [] });
+    };
+    (F.cells || []).forEach(function (c) { var w = monday(c[3]), wk = wOf[w]; if (!wk) return; var r = row(c[0], c[2], c[1], w); r.grossWeek += c[4]; if (c[3] >= from && c[3] <= to) { r.gross += c[4]; r.n += c[5]; r.days[c[3]] = (r.days[c[3]] || 0) + c[4]; } });
+    var list = Object.keys(rows).map(function (k) { return rows[k]; }).filter(function (r) { return r.n > 0; });
+    /* one driver's loads of one week under two dispatchers */
+    var per = {}; list.forEach(function (r) { var k = key([r.co, r.drv, r.w]); (per[k] = per[k] || []).push(r); });
+    var odd = {}; (F.odd || []).forEach(function (o) { if (!o.day || o.day < from || o.day > to) return; var k = key([o.co, o.drv || '', monday(o.day)]); (odd[k] = odd[k] || []).push(o); });
+    var cover = function (arr, co, drv, lo, hi, pick) { var n = 0; for (var d = lo; d <= hi; d = add(d, 1)) if ((arr || []).some(function (a) { return a[0] === co && a[1] === drv && pick(a) && (!a[2] || a[2] <= d) && (!a[3] || a[3] >= d); })) n++; return n; };
+    list.forEach(function (r) {
+      var T = r.driverId ? targetOf(tg[r.driverId], r.w) : { cents: null, why: 'unregistered', changed: [] }, sib = per[key([r.co, r.drv, r.w])], f = r.flags;
+      r.target = T.cents; r.targetWhy = T.why; r.targetSince = T.since || null; r.registered = !!r.driverId;
+      if (sib.length > 1) { f.split = sib.map(function (x) { return x.disp || ''; }); }
+      if (!r.disp) f.nodisp = true;
+      if (T.changed.length) f.targetChanged = T.changed;
+      /* the registry's own history of who handled the driver (kept since 2026-11-30) against the dispatcher stored on the loads */
+      var rl = ros[key([r.co, r.drv])], other = {}; if (rl && r.disp) Object.keys(r.days).forEach(function (d) { var x = rosterOn(rl, d); if (x !== undefined && x !== r.disp) other[x || ''] = 1; }); if (Object.keys(other).length) f.roster = Object.keys(other);
+      var same = (odd[key([r.co, r.drv, r.w])] || []).filter(function (o) { return (o.why || []).indexOf('same_trip') >= 0 && (o.disp || null) === r.disp; });
+      if (same.length) { var byT = {}; same.forEach(function (o) { (byT[o.t] = byT[o.t] || []).push(o.g); }); var extra = 0; Object.keys(byT).forEach(function (t) { var a = byT[t].sort(function (x, y) { return y - x; }); a.slice(1).forEach(function (g) { extra += g; }); }); if (extra > 0) f.sameTrip = extra; }
+      var days = diff(r.lo, r.hi) + 1, sd = r.driverId ? scheduleOn(sc[r.driverId], r.lo) : null, sd2 = r.driverId ? scheduleOn(sc[r.driverId], r.hi) : null;
+      r.schedule = sd && sd2 && sd.join() === sd2.join() ? sd : null; r.scheduleWhy = !r.driverId ? 'unregistered' : !sd || !sd2 ? 'none' : sd.join() !== sd2.join() ? 'changed' : null;
+      if (r.schedule) { r.schedDays = 0; r.schedDone = 0; for (var d = r.lo; d <= r.hi; d = add(d, 1)) if (r.schedule.indexOf(wd(d) + 1) >= 0) { r.schedDays++; if (d < today) r.schedDone++; } r.schedLeft = r.schedDays - r.schedDone; }
+      f.absent = cover(F.off, r.co, r.drv, r.lo, r.hi, function (a) { return a[4] === true; }) || 0; f.restOld = cover(F.off, r.co, r.drv, r.lo, r.hi, function (a) { return a[4] !== true; }) || 0;
+      f.pending = cover(F.pending, r.co, r.drv, r.lo, r.hi, function () { return true; }) || 0;
+      f.explained = (F.explained || []).filter(function (e) { return e[0] === r.co && e[1] === r.drv && e[2] >= r.lo && e[2] <= r.hi; }).length;
+      /* what cannot be given a verdict, and why. A choice between two readings is "open" only when it changes the answer (reached / not reached). */
+      var why = [], side = function (g, t) { return g >= t; };
+      if (f.split) why.push('split');
+      if (r.target != null && f.sameTrip && side(r.gross, r.target) !== side(r.gross - f.sameTrip, r.target)) why.push('same_trip');
+      if (r.target != null && f.targetChanged && f.targetChanged.some(function (t) { return t == null || side(r.gross, r.target) !== side(r.gross, t); })) why.push('target_changed');
+      r.open = why.length > 0; r.openWhy = why; r.comparable = r.whole && !r.live && !r.open && r.target != null && r.gross === r.grossWeek;
+      r.left = r.live && r.target != null && !r.open ? Math.max(0, r.target - r.grossWeek) : null;
+    });
+    /* loads that are in no driver-week: no driver name, cancelled or deleted after pickup */
+    var loose = (F.odd || []).filter(function (o) { return o.day >= from && o.day <= to && (o.why || []).some(function (w) { return w === 'no_driver' || w === 'cancelled' || w === 'deleted' || w === 'no_amount'; }); });
+    return { rows: list.sort(function (a, b) { return (a.disp || '\uffff').localeCompare(b.disp || '\uffff', 'ka') || a.code.localeCompare(b.code) || a.w.localeCompare(b.w) || a.drv.localeCompare(b.drv, 'ka'); }), weeks: W, loose: loose, today: today, from: from, to: to,
+      wholeWeeks: W.filter(function (w) { return w.whole && !w.live && !w.ahead; }), liveWeek: W.filter(function (w) { return w.live; })[0] || null, partWeeks: W.filter(function (w) { return !w.whole; }) };
+  }
+  /* what needs a person's look, as a list */
+  function issues(B) {
+    var out = [], push = function (type, r, text, extra) { out.push(Object.assign({ type: type, id: type + '|' + (r.id || r.o), co: r.co, code: r.code, disp: r.disp || null, drv: r.drv || null, w: r.w || null, gross: r.gross != null ? r.gross : r.g, text: text }, extra || {})); };
+    B.rows.forEach(function (r) { var f = r.flags;
+      if (f.split) push('split', r, 'split', { names: f.split, open: true });
+      if (f.sameTrip) push('same_trip', r, 'same_trip', { amount: f.sameTrip, open: r.openWhy.indexOf('same_trip') >= 0 });
+      if (f.targetChanged) push('target_changed', r, 'target_changed', { targets: [r.target].concat(f.targetChanged), open: r.openWhy.indexOf('target_changed') >= 0 });
+      if (f.roster) push('roster', r, 'roster', { names: f.roster });
+      if (f.nodisp) push('nodisp', r, 'nodisp');
+      if (r.whole && !r.live && r.target == null) push('no_target', r, r.targetWhy);
+    });
+    B.loose.forEach(function (o) { out.push({ type: 'load', id: 'load|' + o.co + '|' + o.o, co: o.co, disp: o.disp || null, drv: o.drv || null, w: monday(o.day), day: o.day, gross: o.g, order: o.o, why: o.why }); });
+    return out;
+  }
+  /* weeks in which every one of the given dispatchers has at least one comparable driver-week */
+  function commonWeeks(rows, keys) {
+    var have = keys.map(function (k) { var o = {}; rows.forEach(function (r) { if (r.comparable && dk(r) === k) o[r.w] = 1; }); return o; });
+    return Object.keys(have[0] || {}).filter(function (w) { return have.every(function (h) { return h[w]; }); }).sort();
+  }
+  function dk(r) { return (r.disp || '') + '\u0001' + r.co; }
+  /* runs of comparable weeks in a row, per driver under one dispatcher: below the target, or at / above it */
+  function streaks(rows) {
+    var by = {}; rows.forEach(function (r) { if (r.comparable) (by[dk(r) + '\u0001' + r.drv] = by[dk(r) + '\u0001' + r.drv] || []).push(r); });
+    var out = { below: [], met: [] };
+    Object.keys(by).forEach(function (k) { var a = by[k].sort(function (x, y) { return x.w.localeCompare(y.w); }), run = [], flush = function () { if (run.length >= 2) out[run[0].gross >= run[0].target ? 'met' : 'below'].push({ drv: run[0].drv, co: run[0].co, code: run[0].code, disp: run[0].disp, n: run.length, from: run[0].w, to: run[run.length - 1].w, rows: run.slice() }); run = []; };
+      a.forEach(function (r) { var s = r.gross >= r.target; if (run.length && ((run[0].gross >= run[0].target) !== s || diff(run[run.length - 1].w, r.w) !== 7)) flush(); run.push(r); }); flush(); });
+    return out;
+  }
+  return { add: add, diff: diff, wd: wd, monday: monday, bounds: bounds, step: step, weeks: weeks, stat: stat, pct: pct, targetOf: targetOf, scheduleOn: scheduleOn, rosterOn: rosterOn, build: build, issues: issues, commonWeeks: commonWeeks, streaks: streaks, dk: dk };
+})();
+/* DOS-DISPATCHER-FINANCIAL-RELEASE-01 · Stage 3 · "financial results" inside the management Dispatchers section.
+   Management only: the facts come from fin_results_v1, which answers a management sign-in only; nothing of this is on a dispatcher's screen.
+   The Dispatchers page itself is unchanged - one button on it opens this view and one button returns. The numbers are made by fr_core.js (FRC):
+   sums and counts per driver-week, never a score or a ranking. Where a figure cannot be established the screen says which and why, and shows no zero. */
+var FR = { on: false, mode: 'week', at: null, from: null, to: null, q: '', metric: 'pct', view: 'team', focus: null, picks: [], tab: 'home', issue: 'all', cache: {}, F: null, key: '', loading: '', err: '', off: false, dlg: null, loads: {}, memo: {} };
+var FR_MODES = [['day', 'დღე'], ['week', 'კვირა'], ['month', 'თვე'], ['quarter', 'კვარტალი'], ['custom', 'პერიოდი']];
+var FR_MN = ['იანვარი', 'თებერვალი', 'მარტი', 'აპრილი', 'მაისი', 'ივნისი', 'ივლისი', 'აგვისტო', 'სექტემბერი', 'ოქტომბერი', 'ნოემბერი', 'დეკემბერი'], FR_WD = ['ორშ', 'სამ', 'ოთხ', 'ხუთ', 'პარ', 'შაბ', 'კვი'];
+function frMoney(c) { return c == null ? '—' : (c < 0 ? '−' : '') + '$' + (Math.abs(c) / 100).toLocaleString('en-US', { minimumFractionDigits: c % 100 ? 2 : 0, maximumFractionDigits: 2 }); }
+function frSign(c) { return c == null ? '—' : (c > 0 ? '+' : '') + frMoney(c); }
+function frPct(n, d) { var p = FRC.pct(n, d); return p == null ? '—' : p.toFixed(1) + '%'; }
+function frSpan(a, b) { return a === b ? gd(a) : gd(a) + ' – ' + gd(b); }
+function frName(disp) { return disp || 'დისპეჩერი ჩაწერილი არ არის'; }
+function frLabel() {
+  var y = FR.to.slice(0, 4), m = Number(FR.from.slice(5, 7)) - 1;
+  return FR.mode === 'month' ? FR_MN[m] + ', ' + y : FR.mode === 'quarter' ? ['I', 'II', 'III', 'IV'][Math.floor(m / 3)] + ' კვარტალი, ' + y : frSpan(FR.from, FR.to) + ', ' + y;
+}
+function frInit_() { if (!FR.at) { FR.at = workToday_(); var b = FRC.bounds('week', FR.at); FR.from = b[0]; FR.to = b[1]; } }
+/* what is read: the period and the three weeks before it (the history table and the repeated results need them); whole weeks, at most 200 days */
+function frRange_() { var a = FRC.add(FRC.monday(FR.to), -21); if (FR.from < a) a = FR.from; a = FRC.monday(a); if (FRC.diff(a, FR.to) > 199) a = FRC.add(FR.to, -199); return [a, FR.to]; }
+function frLoad_(force) {
+  if (FR.off || !mgiActive_()) return Promise.resolve(); frInit_(); var R = frRange_(), key = R[0] + '|' + R[1], c = FR.cache[key];
+  if (!force && c && Date.now() - c.at < 60000) { FR.F = c.F; FR.key = key; FR.err = ''; return Promise.resolve(); }
+  if (FR.loading === key) return Promise.resolve(); FR.loading = key; FR.err = '';
+  return Promise.resolve(sb.rpc('fin_results_v1', { p_from: R[0], p_to: R[1] })).then(function (r) {
+    if (FR.loading === key) FR.loading = '';
+    if (r.error) { if (uMissing(r.error) || /permission denied for function/i.test(String(r.error.message || ''))) FR.off = true; FR.err = uErr(r.error); }
+    else { FR.cache[key] = { F: r.data, at: Date.now() }; FR.memo = {}; if (frRange_().join('|') === key) { FR.F = r.data; FR.key = key; } }
+    if (uiActive() && MTAB === 'team' && FR.on) render();
+  }, function (e) { if (FR.loading === key) FR.loading = ''; FR.err = uErr(e); if (uiActive() && MTAB === 'team' && FR.on) render(); });
+}
+function frChoose_(mode, at, from, to) {
+  if (mode !== 'custom') { var b = FRC.bounds(mode, at); from = b[0]; to = b[1]; }
+  if (!from || !to || to < from || FRC.diff(from, to) > 199) return false;
+  FR.mode = mode; FR.at = at; FR.from = from; FR.to = to; FR.memo = {}; var R = frRange_(); if (FR.key !== R[0] + '|' + R[1]) { FR.F = null; FR.key = ''; } frLoad_(); return true;
+}
+function frIn_(r) { return SCOPE.co === 'ALL' || r.co === SCOPE.co; }
+function frB_() { var k = 'B|' + FR.key + '|' + FR.from + '|' + FR.to; return FR.memo[k] || (FR.memo[k] = FRC.build(FR.F, FR.from, FR.to)); }
+function frH_() { var R = frRange_(), k = 'H|' + FR.key; return FR.memo[k] || (FR.memo[k] = FRC.build(FR.F, R[0], R[1])); }
+function frSeg_(items, attr, on, label) { return '<div class="frSeg" role="group" aria-label="' + h(label) + '">' + items.map(function (x) { return '<button type="button" data-fr-' + attr + '="' + h(x[0]) + '" aria-pressed="' + (x[0] === on) + '">' + h(x[1]) + '</button>'; }).join('') + '</div>'; }
+function frChip_(t, cls) { return '<span class="frChip' + (cls ? ' ' + cls : '') + '">' + h(t) + '</span>'; }
+/* the marks of one driver-week */
+function frMarks_(r) {
+  var f = r.flags, o = [];
+  if (r.open) o.push(frChip_('გადასაწყვეტია', 'stop')); if (r.live) o.push(frChip_('კვირა მიმდინარეობს', 'live')); else if (!r.whole) o.push(frChip_('კვირის ნაწილი', 'soft'));
+  if (r.whole && !r.live && !r.open && r.target == null) o.push(frChip_('გეგმა ჩანაწერებში არ არის', 'warn'));
+  if (f.split) o.push(frChip_('ორ დისპეჩერზეა', 'warn')); if (f.roster) o.push(frChip_('მიკუთვნება გადასამოწმებელია', 'warn')); if (f.sameTrip) o.push(frChip_('ერთი რეისი ორჯერ ' + frMoney(f.sameTrip), 'warn')); if (f.targetChanged) o.push(frChip_('გეგმა შეიცვალა', 'warn'));
+  if (f.absent) o.push(frChip_('დადასტურებული გაცდენა ' + f.absent + ' დღე', 'soft')); if (f.pending) o.push(frChip_('მოთხოვნა პასუხს ელოდება', 'soft')); if (f.restOld) o.push(frChip_('ძველი დასვენების ჩანაწერი ' + f.restOld + ' დღე', 'soft')); if (f.explained) o.push(frChip_(f.explained + ' ახსნა', 'soft'));
+  return o.join('');
+}
+/* achievement, shortfall and overachievement of a sum, in the chosen unit */
+function frNums_(S) {
+  var pc = FR.metric === 'pct';
+  return { ach: S.n ? (pc ? frPct(S.gross, S.target) : frSign(S.net)) : '—', short: S.n ? (pc ? frPct(S.short, S.target) : frMoney(S.short)) : '—', over: S.n ? (pc ? frPct(S.over, S.target) : frMoney(S.over)) : '—',
+    bar: S.n && S.target > 0 ? '<span class="frBar" aria-hidden="true"><i class="s" style="width:' + Math.min(100, S.short * 100 / S.target).toFixed(1) + '%"></i><i class="o" style="width:' + Math.min(100, S.over * 100 / S.target).toFixed(1) + '%"></i></span>' : '' };
+}
+function frUnit_(B) { return B.wholeWeeks.length === 1 ? 'მძღოლი' : 'მძღოლ-კვირა'; }
+function frNote_(S) { var o = []; if (S.open) o.push(S.open + ' გადასაწყვეტი · ' + frMoney(S.grossOpen)); if (S.noTarget) o.push(S.noTarget + ' გეგმის გარეშე'); if (S.live) o.push('მიმდინარე კვირა ცალკეა'); return o.join(' · '); }
+/* ---- the head, the period bar, what the period covers ---- */
+function frTimeHtml() {
+  var c = FR.mode === 'custom';
+  return '<div class="frTime">' + frSeg_(FR_MODES, 'mode', FR.mode, 'დროის შუალედი') + '<div class="frNav"><button type="button" class="u-btn" data-fr-step="-1" aria-label="წინა პერიოდი">' + ic('chevron-left') + '</button>' +
+    (c ? '<label><span>დან</span><input type="date" id="fr-from" value="' + h(FR.from) + '"></label><label><span>ჩათვლით</span><input type="date" id="fr-to" value="' + h(FR.to) + '"></label><button type="button" class="u-btn" data-fr-apply>ჩვენება</button>'
+       : '<label class="frAt" title="თარიღის არჩევა"><b>' + h(frLabel()) + '</b><input type="date" id="fr-at" value="' + h(FR.at) + '" aria-label="თარიღის არჩევა — გაიხსნება ამ თარიღის შესაბამისი ' + h(FR_MODES.filter(function (m) { return m[0] === FR.mode; })[0][1]) + '"></label>') +
+    '<button type="button" class="u-btn" data-fr-step="1" aria-label="შემდეგი პერიოდი">' + ic('chevron-right') + '</button><button type="button" class="u-btn" data-fr-today>დღეს</button></div></div>';
+}
+function frCoverHtml(B) {
+  var o = [], whole = B.wholeWeeks, live = B.liveWeek, part = B.partWeeks.filter(function (w) { return !w.live && !w.ahead; });
+  if (FR.to > B.today && !live && B.from > B.today) o.push('ეს პერიოდი ჯერ არ დაწყებულა.');
+  if (!whole.length) o.push('ამ პერიოდში სრული დასრულებული კვირა არ არის: ჩანს მხოლოდ გროსი ფაქტობრივი აღების დღით. გეგმასთან შედარება მხოლოდ სრულ კვირაზე (ორშაბათი–კვირა) ხდება — სხვა განაწილების წესი დამტკიცებული არ არის.');
+  else o.push('გეგმასთან შედარებულია ' + whole.length + ' სრული კვირა: ' + frSpan(whole[0].a, whole[whole.length - 1].b) + '.');
+  if (live) o.push('მიმდინარე კვირა (' + frSpan(live.a, live.b) + ') ჯერ არ დასრულებულა: ნაჩვენებია აქამდე აღებული გროსი და გეგმამდე დარჩენილი თანხა — ეს ჩამორჩენა არ არის.');
+  if (whole.length && part.length) o.push('პერიოდის კიდეზე კვირა ნაწილობრივ ხვდება (' + part.map(function (w) { return frSpan(w.lo, w.hi); }).join(', ') + '): ამ დღეების გროსი ჩანს, გეგმა მათზე არ ნაწილდება, და კვირა ორ პერიოდში ორჯერ არ ითვლება.');
+  return '<section class="frCover" data-fr-cover="' + (whole.length ? 'whole' : 'gross') + '">' + ic('calendar-days') + '<div>' + o.map(function (t) { return '<p>' + h(t) + '</p>'; }).join('') + '<p class="frTz">დრო: ჩიკაგო (America/Chicago) · კვირა: ორშაბათი–კვირა · გროსი = რეალურად აღებული ტვირთები, თითო ერთხელ</p></div></section>';
+}
+function frCardHtml(title, rows, B, sub, loose) {
+  var S = FRC.stat(rows), N = frNums_(S), live = rows.filter(function (r) { return r.live && r.target != null && !r.open; }), lg = live.reduce(function (n, r) { return n + r.grossWeek; }, 0), lt = live.reduce(function (n, r) { return n + r.target; }, 0), ll = live.reduce(function (n, r) { return n + r.left; }, 0);
+  var cell = function (k, v, s) { return '<div><dt>' + k + '</dt><dd>' + v + '</dd>' + (s ? '<small>' + s + '</small>' : '') + '</div>'; };
+  return '<section class="frCard" data-fr-card="' + h(title) + '"><header><h3>' + h(title) + '</h3>' + (sub ? '<span>' + h(sub) + '</span>' : '') + '</header>' +
+    (S.n ? '<dl class="frBig">' + cell('გროსი', frMoney(S.gross), 'გეგმა ' + frMoney(S.target)) + cell('შესრულება', N.ach, FR.metric === 'pct' ? frSign(S.net) : frPct(S.gross, S.target)) + cell('გეგმას მიაღწია', S.met + ' / ' + S.n, frUnit_(B) + (S.driversOk !== S.n ? ' · ' + S.driversOk + ' სხვადასხვა მძღოლი' : '')) + '</dl>' +
+      '<dl class="frTwo">' + cell('ჩამორჩენა', N.short, FR.metric === 'pct' ? frMoney(S.short) : frPct(S.short, S.target)) + cell('გადაჭარბება', N.over, FR.metric === 'pct' ? frMoney(S.over) : frPct(S.over, S.target)) + '</dl>' + N.bar
+      : '<dl class="frBig">' + cell('გროსი', frMoney(S.grossAll), 'ფაქტობრივი აღებით') + cell('გეგმასთან შედარება', '—', 'სრული დასრულებული კვირა არ არის') + '</dl>') +
+    (live.length ? '<p class="frLive">მიმდინარე კვირა: აქამდე ' + frMoney(lg) + ' · სრული გეგმა ' + frMoney(lt) + ' · გეგმამდე დარჩა ' + frMoney(ll) + '</p>' : '') +
+    (loose && loose.length ? '<p class="frFoot" data-fr-loose="' + loose.length + '">მძღოლის გარეშე ჩაწერილი აღებული ტვირთი: ' + loose.length + ' · ' + frMoney(loose.reduce(function (n, o) { return n + o.g; }, 0)) + ' — არავის გროსში არ ითვლება (იხ. „გადასამოწმებელი“).</p>' : '') +
+    (S.n && S.grossAll !== S.gross ? '<p class="frFoot">შედარების გარეთ: ' + frMoney(S.grossAll - S.gross) + (frNote_(S) ? ' (' + h(frNote_(S)) + ')' : '') + '</p>' : (!S.n && frNote_(S) ? '<p class="frFoot">' + h(frNote_(S)) + '</p>' : '')) + '</section>';
+}
+/* ---- the list: dispatchers or drivers ---- */
+function frGroups_(rows, byDriver) {
+  var g = {}; rows.forEach(function (r) { var k = byDriver ? r.co + '\u0001' + r.drv : FRC.dk(r); (g[k] = g[k] || { key: k, co: r.co, code: r.code, name: byDriver ? r.drv : r.disp, rows: [] }).rows.push(r); });
+  return Object.keys(g).map(function (k) { return g[k]; });
+}
+function frMatch_(g) { var q = (FR.q || '').toLowerCase().replace(/[\s.]+/g, ''); if (!q) return true; var has = function (s) { return String(s || '').toLowerCase().replace(/[\s.]+/g, '').indexOf(q) >= 0; }; return has(g.name) || g.rows.some(function (r) { return has(r.drv) || has(r.disp); }); }
+function frListHtml(B, rows) {
+  var byD = FR.view === 'drivers', G = frGroups_(rows, byD).filter(frMatch_).sort(function (a, b) { return (a.name ? 0 : 1) - (b.name ? 0 : 1) || String(a.name || '').localeCompare(String(b.name || ''), 'ka') || a.code.localeCompare(b.code); });
+  var head = '<div class="frRow frHead" aria-hidden="true"><span></span><span>' + (byD ? 'მძღოლი' : 'დისპეჩერი') + '</span><span>გეგმას მიაღწია</span><span>გროსი</span><span>გეგმა</span><span>შესრულება</span><span>ჩამორჩენა</span><span>გადაჭარბება</span></div>';
+  var body = G.map(function (g) {
+    var S = FRC.stat(g.rows), N = frNums_(S), on = FR.picks.indexOf(g.key) >= 0, disps = byD ? g.rows.map(function (r) { return frName(r.disp); }).filter(function (x, i, a) { return a.indexOf(x) === i; }).join(', ') : '';
+    var live = g.rows.filter(function (r) { return r.live; }), lg = live.reduce(function (n, r) { return n + r.grossWeek; }, 0);
+    return '<div class="frRow" data-fr-row="' + h(g.key) + '">' + (byD ? '<span></span>' : '<label class="frPick" title="შედარებისთვის მონიშვნა"><input type="checkbox" data-fr-pick="' + h(g.key) + '"' + (on ? ' checked' : '') + (g.name ? '' : ' disabled') + ' aria-label="' + h(frName(g.name)) + ' — შედარებისთვის მონიშვნა"></label>') +
+      '<button type="button" class="frWho" ' + (byD ? 'data-fr-driver="' + h(g.co + '\u0001' + g.name) + '"' : 'data-fr-focus="' + h(g.key) + '"') + '><b>' + h(byD ? g.name : frName(g.name)) + '</b>' + frChip_(g.code, 'co') + (disps ? '<small>' + h(disps) + '</small>' : '') +
+        (S.open ? frChip_(S.open + ' გადასაწყვეტი', 'stop') : '') + (S.noTarget ? frChip_(S.noTarget + ' გეგმის გარეშე', 'warn') : '') + (g.name || byD ? '' : frChip_('არავის შედეგში არ ითვლება', 'warn')) + '</button>' +
+      '<span data-l="გეგმას მიაღწია">' + (S.n ? S.met + ' / ' + S.n : '—') + '</span><span data-l="გროსი">' + frMoney(S.n ? S.gross : S.grossAll) + (S.n && S.grossAll !== S.gross ? '<small>სულ ' + frMoney(S.grossAll) + '</small>' : '') + (live.length ? '<small>მიმდინარე ' + frMoney(lg) + '</small>' : '') + '</span>' +
+      '<span data-l="გეგმა">' + (S.n ? frMoney(S.target) : '—') + '</span><span data-l="შესრულება" class="' + (S.n ? (S.net >= 0 ? 'pos' : 'neg') : '') + '">' + N.ach + '</span><span data-l="ჩამორჩენა">' + N.short + '</span><span data-l="გადაჭარბება">' + N.over + N.bar + '</span></div>';
+  }).join('');
+  return head + (body || shEmpty('ჩანაწერი არ მოიძებნა', FR.q ? 'სცადე სხვა სახელი.' : 'ამ პერიოდში აღებული ტვირთი არ ჩანს.'));
+}
+function frIssueText_(x) {
+  var m = function (c) { return frMoney(c); };
+  if (x.type === 'split') return 'ამ კვირაში მძღოლის ტვირთები ორ დისპეჩერზეა ჩაწერილი (' + x.names.map(frName).join(', ') + '). თითოს ქვეშ ჩანს მხოლოდ მის სახელზე ჩაწერილი გროსი; გეგმასთან შედარება არ ხდება, სანამ არ გადაწყდება, ვის ეკუთვნის კვირა.';
+  if (x.type === 'same_trip') return 'ერთი და იგივე რეისი ორ შეკვეთაზეა (' + m(x.amount) + ') — შესაძლოა ორჯერ ჩაითვალა. ' + (x.open ? 'ერთხელ თუ ორჯერ ჩათვლა პასუხს ცვლის (გეგმას მიაღწია / ვერ მიაღწია), ამიტომ შედეგი ღიაა.' : 'პასუხს არ ცვლის.');
+  if (x.type === 'target_changed') return 'კვირის განმავლობაში გეგმა შეიცვალა: ' + x.targets.map(m).join(' → ') + '. ' + (x.open ? 'ორი გეგმა სხვადასხვა პასუხს იძლევა, ამიტომ შედეგი ღიაა.' : 'შედარებულია კვირის დასაწყისის გეგმასთან; პასუხს არ ცვლის.');
+  if (x.type === 'roster') return 'ტვირთებზე ჩაწერილია ' + frName(x.disp) + ', მძღოლების რეესტრის ისტორიით კი იმ დღეებში მძღოლი ' + (x.names.map(function (n) { return n ? n + '-ს ეკუთვნოდა' : 'არავის ეწერა'; }).join(' / ')) + '. შედეგი ჩანს ტვირთზე ჩაწერილი დისპეჩერის ქვეშ.';
+  if (x.type === 'nodisp') return 'ამ ტვირთებს დისპეჩერი არ უწერია — არც ერთი დისპეჩერის შედეგში არ ითვლება და დღევანდელ დისპეჩერზე არ გადადის.';
+  if (x.type === 'no_target') return x.text === 'unset' ? 'მძღოლს კვირის გეგმა მითითებული არ აქვს — შედარება შეუძლებელია.' : x.text === 'unregistered' ? 'მძღოლი რეესტრში არ არის — გეგმა უცნობია.' : 'ამ კვირისთვის გეგმა ჩანაწერებში არ არის: გეგმის ისტორია ამ მძღოლზე უფრო გვიან იწყება. დღევანდელი გეგმა ძველ კვირაზე არ გამოიყენება.';
+  var w = x.why || []; return (w.indexOf('no_driver') >= 0 ? 'ტვირთს მძღოლი არ უწერია — არავის გროსში არ ითვლება. ' : '') + (w.indexOf('cancelled') >= 0 ? 'აღების შემდეგ გაუქმებული ტვირთი — გროსში არ ითვლება. ' : '') + (w.indexOf('deleted') >= 0 ? 'წაშლილი ტვირთი, რომელსაც აღება უწერია — გროსში არ ითვლება. ' : '') + (w.indexOf('no_amount') >= 0 ? 'ტვირთს ფასი არ აქვს — თანხა უცნობია (ნული არ არის).' : '');
+}
+var FR_IT = [['all', 'ყველა'], ['who', 'მიკუთვნება'], ['money', 'თანხა'], ['target', 'გეგმა'], ['load', 'ტვირთები']], FR_IG = { split: 'who', roster: 'who', nodisp: 'who', same_trip: 'money', target_changed: 'target', no_target: 'target', load: 'load' };
+function frIssues_(B) { return FRC.issues(B).filter(frIn_).filter(function (x) { return !FR.focus || (x.disp || '') + '\u0001' + x.co === FR.focus; }); }
+function frReviewHtml(B) {
+  var I = frIssues_(B), n = function (k) { return I.filter(function (x) { return k === 'all' || FR_IG[x.type] === k; }).length; }, L = I.filter(function (x) { return FR.issue === 'all' || FR_IG[x.type] === FR.issue; });
+  return '<section class="frBook"><div class="frTools">' + frSeg_(FR_IT.map(function (t) { return [t[0], t[1] + ' ' + n(t[0])]; }), 'issue', FR.issue, 'ჩანაწერის ტიპი') + '</div>' +
+    (L.length ? '<ul class="frIssues">' + L.map(function (x) {
+      return '<li data-fr-issue="' + h(x.type) + '"' + (x.open ? ' class="open"' : '') + '><div><b>' + h(x.type === 'load' ? 'ტვირთი ' + x.order : (x.drv || '—')) + '</b>' + frChip_(uCoCode(x.co), 'co') + (x.open ? frChip_('გადასაწყვეტია', 'stop') : '') +
+        '<small>' + h((x.type === 'load' ? (x.drv ? x.drv + ' · ' : '') + gd(x.day) : frSpan(x.w, FRC.add(x.w, 6))) + ' · ' + frName(x.disp)) + '</small></div><p>' + h(frIssueText_(x)) + '</p><span class="num">' + frMoney(x.gross) + '</span>' +
+        (x.drv ? '<button type="button" class="u-btn" data-fr-driver="' + h(x.co + '\u0001' + x.drv) + '">მძღოლი</button>' : '<span></span>') + '</li>'; }).join('') + '</ul>'
+      : shEmpty('გადასამოწმებელი ჩანაწერი არ არის', 'ამ პერიოდსა და ფილტრში.')) + '</section>';
+}
+/* ---- one dispatcher ---- */
+function frProfileHtml(B, rows) {
+  var mine = rows.filter(function (r) { return FRC.dk(r) === FR.focus; }), H = frH_(), hist = H.rows.filter(function (r) { return FRC.dk(r) === FR.focus; }), any = mine[0] || hist[0], nm = any ? frName(any.disp) : '—', code = any ? any.code : '';
+  var G = frGroups_(mine, true).sort(function (a, b) { return a.name.localeCompare(b.name, 'ka'); });
+  var table = G.length ? '<div class="frRow frHead frDrv" aria-hidden="true"><span>მძღოლი</span><span>გეგმას მიაღწია</span><span>გროსი</span><span>გეგმა</span><span>სხვაობა</span><span>ნიშნები</span></div>' + G.map(function (g) {
+    var S = FRC.stat(g.rows), live = g.rows.filter(function (r) { return r.live; })[0];
+    return '<div class="frRow frDrv" data-fr-row="' + h(g.key) + '"><button type="button" class="frWho" data-fr-driver="' + h(g.key) + '"><b>' + h(g.name) + '</b></button><span data-l="გეგმას მიაღწია">' + (S.n ? S.met + ' / ' + S.n : '—') + '</span>' +
+      '<span data-l="გროსი">' + frMoney(S.n ? S.gross : S.grossAll) + (S.n && S.grossAll !== S.gross ? '<small>სულ ' + frMoney(S.grossAll) + '</small>' : '') + '</span><span data-l="გეგმა">' + (S.n ? frMoney(S.target) : live && live.target != null ? frMoney(live.target) : '—') + '</span>' +
+      '<span data-l="სხვაობა" class="' + (S.n ? (S.net >= 0 ? 'pos' : 'neg') : '') + '">' + (S.n ? (FR.metric === 'pct' ? frPct(S.gross, S.target) : frSign(S.net)) : live && live.left != null ? 'დარჩა ' + frMoney(live.left) : '—') + '</span><span class="frMarks">' + g.rows.map(frMarks_).join('') + '</span></div>'; }).join('')
+    : shEmpty('ამ პერიოდში ჩანაწერი არ არის', 'სხვა პერიოდი აირჩიე ან იხილე ისტორია ქვემოთ.');
+  /* weeks x drivers */
+  var ws = H.weeks.filter(function (w) { return !w.ahead; }).slice(-8), names = hist.map(function (r) { return r.drv; }).filter(function (x, i, a) { return a.indexOf(x) === i; }).sort(function (a, b) { return a.localeCompare(b, 'ka'); });
+  var matrix = names.length ? '<div class="frScroll"><table class="frMatrix"><thead><tr><th>მძღოლი</th>' + ws.map(function (w) { return '<th' + (w.a >= FR.from && w.b <= FR.to ? ' class="sel"' : '') + '>' + h(gd(w.a)) + (w.live ? '<small>მიმდინარე</small>' : '') + '</th>'; }).join('') + '</tr></thead><tbody>' + names.map(function (n) {
+    return '<tr><th><button type="button" class="frLink" data-fr-driver="' + h((any ? any.co : '') + '\u0001' + n) + '">' + h(n) + '</button></th>' + ws.map(function (w) { var r = hist.filter(function (x) { return x.drv === n && x.w === w.a; })[0];
+      if (!r) return '<td class="none">—</td>'; var t = r.comparable ? (FR.metric === 'pct' ? frPct(r.gross, r.target) : frSign(r.gross - r.target)) : frMoney(r.grossWeek);
+      return '<td class="' + (r.comparable ? (r.gross >= r.target ? 'met' : 'below') : r.open ? 'open' : 'plain') + '" title="' + h(frMoney(r.grossWeek) + (r.target != null ? ' / ' + frMoney(r.target) : ' · გეგმა ჩანაწერებში არ არის')) + '">' + t + (r.open ? '<small>გადასაწყვეტია</small>' : r.live ? '<small>მიმდინარე</small>' : r.target == null ? '<small>გეგმის გარეშე</small>' : '') + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div>' : '<p class="frHint">ბოლო კვირებში ჩანაწერი არ არის.</p>';
+  var St = FRC.streaks(hist), sl = function (a, cls, t) { return a.length ? '<ul class="frStreak ' + cls + '">' + a.map(function (s) { return '<li><button type="button" class="frLink" data-fr-driver="' + h(s.co + '\u0001' + s.drv) + '">' + h(s.drv) + '</button><span>' + s.n + ' კვირა ზედიზედ · ' + h(frSpan(s.from, FRC.add(s.to, 6))) + '</span></li>'; }).join('') + '</ul>' : '<p class="frHint">' + t + '</p>'; };
+  var I = frIssues_(B).length;
+  return '<div class="frBack"><button type="button" class="u-btn" data-fr-focus="">' + ic('chevron-left') + 'ყველა დისპეჩერი</button><h2>' + h(nm) + '</h2>' + frChip_(code, 'co') + (I ? '<button type="button" class="u-btn" data-fr-tab="review">გადასამოწმებელი ' + I + '</button>' : '') + '</div>' +
+    '<div class="frCards one">' + frCardHtml(frLabel(), mine, B, B.wholeWeeks.length === 1 ? 'მძღოლების მიხედვით' : 'მძღოლ-კვირების მიხედვით') + '</div>' +
+    '<section class="frBook"><div class="frTitle"><h3>მძღოლების შედეგები</h3><span>' + h(frLabel()) + ' · დააჭირე მძღოლს დეტალებისთვის</span></div>' + table + '</section>' +
+    '<section class="frBook"><div class="frTitle"><h3>ისტორია კვირების მიხედვით</h3><span>მონიშნულია არჩეული პერიოდის სრული კვირები · ' + (FR.metric === 'pct' ? 'გეგმის პროცენტი' : 'სხვაობა გეგმასთან') + '</span></div>' + matrix + '</section>' +
+    '<div class="frPair"><section class="frBook"><div class="frTitle"><h3>განმეორებითი ჩამორჩენა</h3><span>ორი ან მეტი კვირა ზედიზედ გეგმის ქვემოთ</span></div>' + sl(St.below, 'below', 'ამ კვირებში არ ჩანს.') + '</section>' +
+    '<section class="frBook"><div class="frTitle"><h3>განმეორებითი შესრულება</h3><span>ორი ან მეტი კვირა ზედიზედ გეგმაზე ან ზემოთ</span></div>' + sl(St.met, 'met', 'ამ კვირებში არ ჩანს.') + '</section></div>';
+}
+/* ---- windows: one driver; a comparison ---- */
+function frDriverHtml(D) {
+  var H = frH_(), B = frB_(), all = H.rows.filter(function (r) { return r.co === D.co && r.drv === D.drv; }).sort(function (a, b) { return b.w.localeCompare(a.w) || frName(a.disp).localeCompare(frName(b.disp), 'ka'); });
+  var inP = B.rows.filter(function (r) { return r.co === D.co && r.drv === D.drv; }), live = all.filter(function (r) { return r.live; })[0], days = {}, any = all[0] || inP[0];
+  inP.forEach(function (r) { Object.keys(r.days).forEach(function (d) { days[d] = (days[d] || 0) + r.days[d]; }); });
+  var prog = live ? '<section class="frProg" data-fr-live="1"><h4>მიმდინარე კვირა · ' + h(frSpan(live.w, live.b)) + '</h4><dl><div><dt>აქამდე აღებული გროსი</dt><dd>' + frMoney(live.grossWeek) + '</dd></div><div><dt>კვირის სრული გეგმა</dt><dd>' + (live.target != null ? frMoney(live.target) : 'ჩანაწერებში არ არის') + '</dd></div>' +
+    '<div><dt>გეგმამდე დარჩა</dt><dd>' + (live.left != null ? frMoney(live.left) : '—') + '</dd></div><div><dt>სამუშაო დღეები</dt><dd>' + (live.schedule ? 'გასული ' + live.schedDone + ' · დარჩენილი ' + live.schedLeft + ' (გრაფიკით ' + live.schedDays + ')' : live.scheduleWhy === 'changed' ? 'გრაფიკი ამ კვირაში შეიცვალა' : 'გრაფიკი მითითებული არ არის') + '</dd></div></dl>' +
+    '<p class="frHint">კვირა ჯერ არ დასრულებულა: დარჩენილი თანხა ჩამორჩენა არ არის. გეგმა გაცდენილ ან არასამუშაო დღეებზე არ მცირდება.</p></section>' : '';
+  var wk = all.length ? '<div class="frScroll"><table class="frTable"><thead><tr><th>კვირა</th><th>დისპეჩერი (ტვირთზე)</th><th>გროსი</th><th>გეგმა</th><th>სხვაობა</th><th>ნიშნები</th></tr></thead><tbody>' + all.map(function (r) {
+    return '<tr' + (r.w >= FRC.monday(FR.from) && r.w <= FR.to ? ' class="sel"' : '') + '><td>' + h(frSpan(r.w, r.b)) + '</td><td>' + h(frName(r.disp)) + '</td><td class="num">' + frMoney(r.grossWeek) + '</td><td class="num">' + (r.target != null ? frMoney(r.target) : '—') + '</td><td class="num ' + (r.comparable ? (r.gross >= r.target ? 'pos' : 'neg') : '') + '">' + (r.comparable ? frSign(r.gross - r.target) + ' · ' + frPct(r.gross, r.target) : r.live && r.left != null ? 'დარჩა ' + frMoney(r.left) : '—') + '</td><td>' + frMarks_(r) + '</td></tr>'; }).join('') + '</tbody></table></div>' : '<p class="frHint">ჩანაწერი არ არის.</p>';
+  var dk = Object.keys(days).sort(), dayT = dk.length ? '<div class="frDays">' + dk.map(function (d) { return '<div><span>' + h(gd(d) + ' · ' + FR_WD[FRC.wd(d)]) + '</span><b>' + frMoney(days[d]) + '</b></div>'; }).join('') + '</div><p class="frHint">$0 დღე ცარიელი არ არის ნაჩვენები: ახალი აღება არ ჩანს — მძღოლი შესაძლოა გზაში იყო ადრე აღებული ტვირთით. ეს გაცდენას არ ნიშნავს.</p>' : '<p class="frHint">ამ პერიოდში აღება არ ჩანს.</p>';
+  var L = FR.loads[D.co + '|' + D.drv + '|' + FR.from + '|' + FR.to], lt = !L ? '<p class="frHint">ტვირთები იტვირთება…</p>' : L.err ? '<p class="u-err-text" role="alert">ტვირთების სია ვერ ჩაიტვირთა: ' + h(L.err) + '</p>' : !L.rows.length ? '<p class="frHint">ამ პერიოდში ტვირთი არ ჩანს.</p>'
+    : '<div class="frScroll"><table class="frTable" data-fr-loads="' + L.rows.length + '"><thead><tr><th>აღება</th><th>შეკვეთა</th><th>დისპეჩერი</th><th>გროსი</th><th>სტატუსი</th></tr></thead><tbody>' + L.rows.map(function (l) { return '<tr' + (l.counted ? '' : ' class="off"') + '><td>' + h(gd(l.day)) + (l.planned && l.planned !== l.day ? '<small>გეგმით ' + h(gd(l.planned)) + '</small>' : '') + '</td><td>' + h(l.o) + '</td><td>' + h(frName(l.disp)) + '</td><td class="num">' + frMoney(l.g) + '</td><td>' + (l.counted ? (l.delivered ? 'ჩაბარებული' : 'აღებული') : l.deleted ? 'წაშლილი — არ ითვლება' : 'გაუქმებული — არ ითვლება') + '</td></tr>'; }).join('') + '</tbody></table></div>';
+  return '<header><div><h3 id="fr-dlg-t">' + h(D.drv) + '</h3><span>' + frChip_(uCoCode(D.co), 'co') + (any && any.registered === false ? frChip_('რეესტრში არ არის', 'warn') : '') + '</span></div><button type="button" class="u-btn" data-fr-dlg-close aria-label="დახურვა">' + ic('x') + '</button></header>' +
+    '<div class="frDlgBody">' + prog + '<h4>კვირები</h4>' + wk + '<h4>აღებები დღეების მიხედვით · ' + h(frLabel()) + '</h4>' + dayT + '<h4>ტვირთები · ' + h(frLabel()) + '</h4>' + lt + '</div>';
+}
+function frLoadsLoad_(D) {
+  var k = D.co + '|' + D.drv + '|' + FR.from + '|' + FR.to; if (FR.loads[k]) return;
+  FR.loads[k] = null; sb.rpc('fin_driver_loads_v1', { p_company_id: D.co, p_driver: D.drv, p_from: FR.from, p_to: FR.to }).then(function (r) { FR.loads[k] = r.error ? { err: uErr(r.error), rows: [] } : { rows: r.data || [] }; frDlgPaint(); }, function (e) { FR.loads[k] = { err: uErr(e), rows: [] }; frDlgPaint(); });
+}
+function frCompareHtml() {
+  var B = frB_(), H = frH_(), src = B.wholeWeeks.length ? B : H, rows = src.rows.filter(frIn_), keys = FR.picks.slice(0, 3), cw = FRC.commonWeeks(rows, keys), nameOf = function (k) { var r = rows.filter(function (x) { return FRC.dk(x) === k; })[0]; return r ? frName(r.disp) + ' · ' + r.code : frName(k.split('\u0001')[0]); };
+  var S = keys.map(function (k) { return FRC.stat(rows.filter(function (r) { return FRC.dk(r) === k && cw.indexOf(r.w) >= 0; })); }), own = keys.map(function (k) { var o = {}; rows.forEach(function (r) { if (r.comparable && FRC.dk(r) === k) o[r.w] = 1; }); return Object.keys(o).length; });
+  var line = function (t, f) { return '<tr><th>' + t + '</th>' + S.map(function (s, i) { return '<td class="num">' + f(s, i) + '</td>'; }).join('') + '</tr>'; };
+  return '<header><div><h3 id="fr-dlg-t">შედარება საერთო კვირებზე</h3><span>' + (cw.length ? cw.length + ' საერთო კვირა: ' + h(cw.map(function (w) { return gd(w); }).join(', ')) : 'საერთო კვირა არ არის') + '</span></div><button type="button" class="u-btn" data-fr-dlg-close aria-label="დახურვა">' + ic('x') + '</button></header><div class="frDlgBody">' +
+    (cw.length ? '<div class="frScroll"><table class="frTable frCmp" data-fr-common="' + cw.length + '"><thead><tr><th></th>' + keys.map(function (k) { return '<th>' + h(nameOf(k)) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+      line('მძღოლ-კვირა', function (s) { return s.n; }) + line('სხვადასხვა მძღოლი', function (s) { return s.driversOk; }) + line('გროსი', function (s) { return frMoney(s.gross); }) + line('გეგმა', function (s) { return frMoney(s.target); }) +
+      line('შესრულება', function (s) { return frPct(s.gross, s.target) + ' · ' + frSign(s.net); }) + line('გეგმას მიაღწია', function (s) { return s.met + ' / ' + s.n; }) + line('ჩამორჩენა', function (s) { return frMoney(s.short) + ' · ' + frPct(s.short, s.target); }) + line('გადაჭარბება', function (s) { return frMoney(s.over) + ' · ' + frPct(s.over, s.target); }) +
+      line('შედარების გარეთ დარჩენილი კვირა', function (s, i) { return own[i] - cw.length; }) + '</tbody></table></div>'
+      : '<p class="frHint">არჩეულ დისპეჩერებს ამ პერიოდში ერთნაირი კვირა, რომელშიც ყველას აქვს გეგმასთან შესადარებელი ჩანაწერი, არ აქვთ.</p>') +
+    '<p class="frHint">შედარება მხოლოდ იმ კვირებზეა, რომლებშიც ყველა არჩეულს აქვს შესადარებელი ჩანაწერი. ეს აღწერითი რიცხვებია — არც ქულა, არც რეიტინგი: მძღოლების რაოდენობა, მისაბმელის ზომა და მარშრუტები განსხვავდება.</p></div>';
+}
+function frDlgPaint() {
+  var d = document.getElementById('fr-dlg'), D = FR.dlg; if (!D || MTAB !== 'team' || !FR.on || !FR.F) { if (d) { try { d.close(); } catch (e) {} d.remove(); } FR.dlg = null; return; }
+  if (!d) { d = document.createElement('dialog'); d.id = 'fr-dlg'; d.className = 'frDlg'; d.setAttribute('aria-labelledby', 'fr-dlg-t'); d.addEventListener('cancel', function (e) { e.preventDefault(); FR.dlg = null; frDlgPaint(); });
+    d.addEventListener('click', function (e) { e.stopPropagation(); if (e.target === d || (e.target.closest && e.target.closest('[data-fr-dlg-close]'))) { FR.dlg = null; frDlgPaint(); } }); document.body.appendChild(d); }
+  var top = (d.querySelector('.frDlgBody') || {}).scrollTop || 0; d.innerHTML = D.type === 'compare' ? frCompareHtml() : frDriverHtml(D); if (!d.open) { try { d.showModal(); } catch (e2) { d.setAttribute('open', ''); } } var b = d.querySelector('.frDlgBody'); if (b) b.scrollTop = top;
+  if (D.type === 'driver') frLoadsLoad_(D);
+}
+/* ---- the page ---- */
+function frPageHtml() {
+  frInit_(); var head = '<div class="page-head"><h1>ფინანსური შედეგები</h1><div class="scope">' + (uReady() ? '<label class="control" title="კომპანია">' + ic('building-2') + uScopeSelect('u-tm-co') + '</label>' : '') + '<span class="capacityStamp">' + ic('calendar-days') + h(uDay(workToday_())) + '</span></div></div>' +
+    '<div class="hHeadActs hOwn"><button type="button" class="u-btn" data-fr-close>' + ic('chevron-left') + 'დისპეჩერების სია</button></div>';
+  if (FR.off) return '<div class="u-page" id="u-team" data-fr-page="off">' + head + '<div class="u-state u-err" role="status">ფინანსური შედეგები მიუწვდომელია: სერვერის ნაწილი არ პასუხობს ამ ანგარიშს. დისპეჩერების გვერდი უცვლელად მუშაობს.</div></div>';
+  var body;
+  if (!FR.F) body = '<div class="u-state' + (FR.err ? ' u-err' : '') + '" role="status">' + (FR.err ? 'მონაცემი ვერ ჩაიტვირთა (' + h(FR.err) + ') — რიცხვები მიუწვდომელია, ეს ნულს არ ნიშნავს. <button type="button" class="u-btn" data-fr-reload>' + ic('refresh-cw') + 'ხელახლა ცდა</button>' : 'იტვირთება…') + '</div>';
+  else {
+    var B = frB_(), rows = B.rows.filter(frIn_), codes = rows.map(function (r) { return r.code; }).filter(function (x, i, a) { return a.indexOf(x) === i; }).sort(), I = frIssues_(B).length;
+    if (FR.focus && FR.tab !== 'review') body = frCoverHtml(B) + frProfileHtml(B, rows);
+    else body = frCoverHtml(B) + (FR.focus ? '<div class="frBack"><button type="button" class="u-btn" data-fr-tab="home">' + ic('chevron-left') + 'დისპეჩერის გვერდი</button><h2>გადასამოწმებელი ჩანაწერები</h2></div>' : '<div class="frCards">' + (codes.length ? codes.map(function (c) { return frCardHtml(c, rows.filter(function (r) { return r.code === c; }), B, frLabel(), B.loose.filter(function (o) { return uCoCode(o.co) === c && (o.why || []).indexOf('no_driver') >= 0 && (o.why || []).indexOf('cancelled') < 0 && (o.why || []).indexOf('deleted') < 0; })); }).join('') : frCardHtml(SCOPE.co === 'ALL' ? 'ყველა კომპანია' : uCoCode(SCOPE.co), [], B, frLabel())) + '</div>' +
+        '<div class="frTabs">' + frSeg_([['home', 'მიმოხილვა'], ['review', 'გადასამოწმებელი ' + I]], 'tab', FR.tab, 'ხედი') + '</div>') +
+      (FR.tab === 'review' ? frReviewHtml(B) : '<section class="frBook"><div class="frTools">' + frSeg_([['team', 'დისპეჩერები'], ['drivers', 'მძღოლები']], 'view', FR.view, 'სიის ტიპი') +
+        '<label class="search" for="fr-q">' + ic('search') + '<input type="search" id="fr-q" class="hSearchIn" value="' + h(FR.q) + '" placeholder="დისპეჩერი ან მძღოლი" aria-label="ძებნა დისპეჩერის ან მძღოლის სახელით"></label>' +
+        (FR.view === 'team' ? '<button type="button" class="u-btn" data-fr-compare' + (FR.picks.length >= 2 && FR.picks.length <= 3 ? '' : ' disabled') + ' title="მონიშნე ორი ან სამი დისპეჩერი">შედარება' + (FR.picks.length ? ' (' + FR.picks.length + ')' : '') + '</button>' : '') + '</div><div id="fr-list">' + frListHtml(B, rows) + '</div></section>');
+  }
+  return '<div class="u-page" id="u-team" data-fr-page="' + (FR.focus ? 'profile' : FR.tab) + '">' + head + '<div class="frBar1">' + frTimeHtml() + frSeg_([['pct', '%'], ['usd', '$']], 'metric', FR.metric, 'პროცენტი ან დოლარი') + '</div>' + body +
+    '<p class="frNoteEnd">ეს აღწერითი ფინანსური მაჩვენებლებია: ჯამები და რაოდენობები მძღოლ-კვირების მიხედვით. ქულა, რეიტინგი, ბონუსი ან ჯარიმა აქედან არ გამოითვლება. ჩამორჩენა და გადაჭარბება თითო მძღოლ-კვირაზე ცალკე ითვლება — ერთი მძღოლის გადაჭარბება მეორის ჩამორჩენას არ ფარავს.</p></div>';
+}
+var frTeam = PAGES.team, frPaint0 = frTeam.paint, frClick0 = frTeam.click, frChange0 = frTeam.change, frInput0 = frTeam.input, frEditing0 = frTeam.editing, frRefresh0 = frTeam.refresh;
+frTeam.paint = function (view) {
+  if (!FR.on) { frPaint0.call(frTeam, view); var a = view.querySelector('.hHeadActs'); if (a && mgiActive_() && !a.querySelector('[data-fr-open]')) { var b = document.createElement('button'); b.type = 'button'; b.className = 'u-btn'; b.setAttribute('data-fr-open', ''); b.title = 'მძღოლების გროსი და გეგმა დისპეჩერების მიხედვით'; b.textContent = 'ფინანსური შედეგები'; a.insertBefore(b, a.firstChild); } frDlgPaint(); return; }
+  if (!FR.F && !FR.loading && !FR.err && !FR.off) frLoad_();
+  var q = document.activeElement && document.activeElement.id === 'fr-q' ? [document.activeElement.selectionStart, document.activeElement.selectionEnd] : null; view.innerHTML = frPageHtml();
+  if (q) { var e = document.getElementById('fr-q'); if (e) { try { e.focus({ preventScroll: true }); e.setSelectionRange(q[0], q[1]); } catch (e2) {} } } frDlgPaint();
+};
+frTeam.editing = function () { return FR.on ? !!FR.dlg || (document.activeElement && /^fr-(q|from|to|at)$/.test(document.activeElement.id || '')) : frEditing0.call(frTeam); };
+frTeam.refresh = function (manual, current) { if (FR.on) { if (manual) return frLoad_(true); return; } return frRefresh0 ? frRefresh0.call(frTeam, manual, current) : undefined; };
+frTeam.input = function (e, el) { if (FR.on) { if (el.id === 'fr-q') { FR.q = el.value; var L = document.getElementById('fr-list'); if (L && FR.F) L.innerHTML = frListHtml(frB_(), frB_().rows.filter(frIn_)); } return; } return frInput0.call(frTeam, e, el); };
+frTeam.change = function (e, el) {
+  if (!FR.on) return frChange0.call(frTeam, e, el);
+  if (el.hasAttribute('data-u-scope')) { SCOPE.co = el.value; FR.picks = []; if (FR.focus && SCOPE.co !== 'ALL' && FR.focus.split('\u0001')[1] !== SCOPE.co) FR.focus = null; render(); return; }
+  if (el.id === 'fr-at' && el.value) { frChoose_(FR.mode, el.value); render(); return; }
+  var a = el.getAttribute('data-fr-pick'); if (a != null) { var i = FR.picks.indexOf(a); if (el.checked && i < 0) { if (FR.picks.length >= 3) { el.checked = false; feedback('შედარებისთვის მონიშნე არაუმეტეს სამი დისპეჩერი.'); return; } FR.picks.push(a); } else if (!el.checked && i >= 0) FR.picks.splice(i, 1); render(); }
+};
+frTeam.click = function (e, el) {
+  var a;
+  if (!FR.on) { if (el.closest('[data-fr-open]')) { FR.on = true; frInit_(); frLoad_(true); render(); return; }   /* opening the view always reads again */ return frClick0.call(frTeam, e, el); }
+  if (el.closest('[data-fr-close]')) { FR.on = false; FR.dlg = null; render(); return; }
+  if (el.closest('[data-fr-reload]')) { FR.err = ''; frLoad_(true); render(); return; }
+  if ((a = el.closest('[data-fr-mode]'))) { var m = a.getAttribute('data-fr-mode'); if (m === 'custom') { FR.mode = 'custom'; FR.memo = {}; } else frChoose_(m, FR.mode === 'custom' ? FR.from : FR.at); render(); return; }
+  if ((a = el.closest('[data-fr-step]'))) { var s = FRC.step(FR.mode, FR.from, FR.to, FR.at, Number(a.getAttribute('data-fr-step'))); frChoose_(FR.mode, s.at, s.from, s.to); render(); return; }
+  if (el.closest('[data-fr-today]')) { frChoose_(FR.mode === 'custom' ? 'week' : FR.mode, workToday_()); render(); return; }
+  if (el.closest('[data-fr-apply]')) { var f = (document.getElementById('fr-from') || {}).value, t = (document.getElementById('fr-to') || {}).value; if (!frChoose_('custom', f, f, t)) feedback('აირჩიე ორი თარიღი: დასაწყისი არ უნდა იყოს ბოლოზე გვიან და პერიოდი 200 დღეს არ უნდა აჭარბებდეს.', true); render(); return; }
+  if ((a = el.closest('[data-fr-metric]'))) { FR.metric = a.getAttribute('data-fr-metric'); render(); return; }
+  if ((a = el.closest('[data-fr-view]'))) { FR.view = a.getAttribute('data-fr-view'); render(); return; }
+  if ((a = el.closest('[data-fr-tab]'))) { FR.tab = a.getAttribute('data-fr-tab'); render(); return; }
+  if ((a = el.closest('[data-fr-issue]')) && a.tagName === 'BUTTON') { FR.issue = a.getAttribute('data-fr-issue'); render(); return; }
+  if ((a = el.closest('[data-fr-focus]'))) { FR.focus = a.getAttribute('data-fr-focus') || null; FR.tab = 'home'; render(); window.scrollTo(0, 0); return; }
+  if ((a = el.closest('[data-fr-driver]'))) { var p = a.getAttribute('data-fr-driver').split('\u0001'); FR.dlg = { type: 'driver', co: p[0], drv: p[1] }; frDlgPaint(); return; }
+  if (el.closest('[data-fr-compare]')) { if (FR.picks.length >= 2) { FR.dlg = { type: 'compare' }; frDlgPaint(); } return; }
 };
 })();
 </script>
