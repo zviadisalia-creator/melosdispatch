@@ -15325,6 +15325,28 @@ INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
 DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE. -->
+<style id="ws-css">
+/* Stage 2: a driver's working days in the driver profile of the Drivers page (full width, like the blocks above it); the existing tokens and buttons are reused */
+body.uim #driversWorkspace .wsBox { grid-column: 1 / -1; min-width: 0; margin: 0; padding: 12px var(--inset, 18px) 14px; border-top: 1px solid var(--record-rule, var(--u-line)); color: var(--u-text); font-size: 13px; line-height: 1.6; }
+body.uim #driversWorkspace .wsBox p { margin: 0 0 10px; overflow-wrap: anywhere; }
+body.uim #driversWorkspace .wsBox .wsMiss { color: var(--warn, #b7791f); }
+body.uim #driversWorkspace .wsBox .wsOk { color: var(--good, #2c7a4b); font-weight: 600; }
+body.uim #driversWorkspace .wsDays { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
+body.uim #driversWorkspace .wsDays button { min-width: 52px; min-height: 38px; padding: 6px 10px; border: 1px solid var(--u-line, #d1dbce); border-radius: 9px; background: var(--u-panel, #fbfcf7); color: var(--u-text); font: inherit; font-weight: 600; cursor: pointer; }
+body.uim #driversWorkspace .wsDays button[aria-pressed="true"] { background: var(--u-green, #45634e); border-color: var(--u-green, #45634e); color: var(--u-on, #f6f8f0); }
+body.uim #driversWorkspace .wsDays button:disabled { opacity: .55; cursor: default; }
+body.uim #driversWorkspace .wsDays button:focus-visible { outline: 2px solid var(--u-green, #45634e); outline-offset: 2px; }
+body.uim #driversWorkspace .wsRow { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 14px; margin: 0 0 10px; }
+body.uim #driversWorkspace .wsRow label { display: flex; flex-direction: column; gap: 3px; font-size: 11.5px; color: var(--u-muted, #586b65); }
+body.uim #driversWorkspace .wsRow input[type="date"] { min-height: 38px; padding: 6px 9px; border: 1px solid var(--u-line, #d1dbce); border-radius: 9px; background: var(--u-panel, #fbfcf7); color: var(--u-text); font: inherit; }
+body.uim #driversWorkspace .wsRow .u-btn { min-height: 38px; }
+body.uim #driversWorkspace .wsHist { list-style: none; margin: 4px 0 0; padding: 0; }
+body.uim #driversWorkspace .wsHist li { display: grid; grid-template-columns: minmax(130px, 1fr) minmax(150px, 1.2fr) auto; gap: 4px 12px; padding: 5px 0; border-top: 1px solid var(--u-line, #d1dbce); font-size: 12.5px; }
+body.uim #driversWorkspace .wsHist li[data-ws-cur] b { color: var(--good, #2c7a4b); }
+body.uim #driversWorkspace .wsHist small { color: var(--u-muted, #586b65); white-space: nowrap; }
+body.uim #driversWorkspace .wsRowNone { display: block; margin-top: 2px; color: var(--u-muted, #586b65); font-weight: 600; white-space: normal; }
+@media (max-width: 640px) { body.uim #driversWorkspace .wsHist li { grid-template-columns: 1fr; } }
+</style>
 <style id="av-css">
 /* DOS-DRVAVAIL-20261217 · pilot */
 .avBack{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9998;display:flex;align-items:center;justify-content:center;padding:16px}
@@ -21652,6 +21674,90 @@ drRowHtml = function (x) {
   if (x.off && x.off.to_day) { var ce = avmChainEnd_(x); if (ce !== x.off.to_day) s = s.split(h(uDayShort(x.off.to_day)) + '-ის ჩათვლით').join(ce ? h(uDayShort(ce)) + '-ის ჩათვლით' : 'დაბრუნების დღე ღიაა'); }
   /* the row itself says that a request waits, before any profile is opened */
   return R.length ? s.replace('</span>', '</span><small class="avmRowReq" data-av-rowreq="' + R.length + '" title="' + h(R[0].dispatcher_name + ': ' + R[0].reason) + '">მოთხოვნა ელოდება: ' + h(avmWhat(R[0].avail_kind, R[0].avail_from, R[0].avail_to)) + (R.length > 1 ? ' (+' + (R.length - 1) + ')' : '') + '</small>') : s;
+};
+/* DOS-DISPATCHER-FINANCIAL-RELEASE-01 · Stage 2 · a driver's recurring working days (management, the Drivers section).
+   Seven weekdays, each chosen on its own; saved once and in force until management changes it; every change is kept with its first day, who and when.
+   Nothing is inferred and nobody gets a default: a driver without a saved line is shown as "not set". A non-scheduled day is not an absence and this block
+   changes no Shift Close rule, no daily plan and no target - it is information for planning and for the financial report.
+   The block has its own button: the profile's "save" does not save it, and it saves nothing of the profile.
+   If the table cannot be read (the server part is not installed, or it was taken back) the block and the row marks simply do not appear. */
+var WS = { by: null, at: 0, asking: false, off: false, busy: false, draft: null, err: '', note: null };
+var WS_D = ['ორშ', 'სამ', 'ოთხ', 'ხუთ', 'პარ', 'შაბ', 'კვი'], WS_DL = ['ორშაბათი', 'სამშაბათი', 'ოთხშაბათი', 'ხუთშაბათი', 'პარასკევი', 'შაბათი', 'კვირა'];
+function wsText_(days) {
+  var d = (days || []).slice().sort(function (a, b) { return a - b; }); if (!d.length) return 'არ არის მითითებული';
+  var run = d.length > 2 && d[d.length - 1] - d[0] === d.length - 1;
+  return (run ? WS_D[d[0] - 1] + '–' + WS_D[d[d.length - 1] - 1] : d.map(function (n) { return WS_D[n - 1]; }).join(', ')) + ' · ' + d.length + ' დღე';
+}
+function wsLines_(x) { return (WS.by && x.d && x.d.id && WS.by[x.d.id]) || []; }
+/* the line in force on a day: the latest first day not after it; the newest line when two start on the same day */
+function wsOn_(lines, day) { var b = null; lines.forEach(function (l) { if (l.effective_from <= day && (!b || l.effective_from > b.effective_from || (l.effective_from === b.effective_from && l.id > b.id))) b = l; }); return b; }
+function wsNewest_(lines) { var b = null; lines.forEach(function (l) { if (!b || l.id > b.id) b = l; }); return b; }
+function wsLoad_(force) {
+  if (WS.asking || WS.off || !mgiActive_()) return Promise.resolve();
+  if (!force && WS.at && Date.now() - WS.at < 300000) return Promise.resolve();
+  WS.asking = true;
+  return Promise.resolve(sb.from('driver_schedule_v1').select('*').order('id')).then(function (r) {
+    WS.asking = false;
+    if (r.error) { if (!WS.by) WS.off = true; return; }                                    /* not installed / not readable: no block, no marks */
+    var by = {}, was = JSON.stringify(WS.by); (r.data || []).forEach(function (l) { (by[l.driver_id] = by[l.driver_id] || []).push(l); }); WS.by = by; WS.at = Date.now();
+    if (JSON.stringify(by) !== was && MTAB === 'drivers' && !DR.busy && !WS.busy && document.getElementById('u-dr-body')) { try { drReadAll(); } catch (e) {} drRepaint(); }
+  }, function () { WS.asking = false; });
+}
+function wsDraft_(x) {
+  if (!WS.draft || WS.draft.id !== x.id) { var L = wsLines_(x), n = wsNewest_(L), cur = wsOn_(L, workToday_()) || n; WS.draft = { id: x.id, days: cur ? cur.days.slice() : [], from: workToday_(), base: n ? n.id : null }; WS.err = ''; }
+  return WS.draft;
+}
+function wsRead_() { var e = document.getElementById('u-ws-from'); if (e && WS.draft) WS.draft.from = e.value; }
+function wsBox_(x) {
+  if (WS.off || x.d._unreg || !x.d.id) return '';
+  if (!WS.by) return '<section class="wsBox" id="u-ws"><div class="dpSecHead"><h4>სამუშაო დღეები</h4></div><p class="avmHint">იტვირთება…</p></section>';
+  var L = wsLines_(x), today = workToday_(), cur = wsOn_(L, today), D = wsDraft_(x), tg = x.d.target_gross != null ? Number(x.d.target_gross) : null, n = D.days.length;
+  var next = L.filter(function (l) { return l.effective_from > today; }).sort(function (a, b) { return a.effective_from < b.effective_from ? -1 : 1; })[0];
+  var now = cur ? '<p class="wsNow" data-ws-now="set"><b>' + h(wsText_(cur.days)) + '</b> · მოქმედებს ' + h(uDay(cur.effective_from)) + '-დან · ჩაწერა ' + h(uNameOfEmail(cur.set_by)) + ', ' + h(uWhen(cur.set_at)) + '</p>'
+    : '<p class="wsNow wsMiss" data-ws-now="none"><b>სამუშაო დღეები ჯერ არ არის მითითებული.</b> სანამ არ მიუთითებ, აპი არაფერს ვარაუდობს — არც 6 დღეს, არც ტვირთების ისტორიიდან.</p>';
+  var pick = '<div class="wsDays" role="group" aria-label="კვირის სამუშაო დღეები">' + WS_D.map(function (t, i) { var on = D.days.indexOf(i + 1) >= 0; return '<button type="button" data-ws-day="' + (i + 1) + '" aria-pressed="' + on + '" title="' + h(WS_DL[i]) + '"' + (WS.busy ? ' disabled' : '') + '>' + h(t) + '</button>'; }).join('') + '</div>';
+  var plan = n && tg ? '<p class="avmHint" data-ws-plan="1">კვირის გეგმა ' + h(uMoney(tg)) + ' · არჩეული გრაფიკით ' + n + ' სამუშაო დღე → დღეში დაახლოებით ' + h(uMoney(tg / n)) + ' (კვირის გეგმა ÷ სამუშაო დღეები). კვირის გეგმა და ცვლის დახურვის დღიური გეგმა ამით არ იცვლება.</p>' : '';
+  var hist = L.length ? '<ul class="wsHist" data-ws-hist="' + L.length + '">' + L.slice().sort(function (a, b) { return b.id - a.id; }).slice(0, 8).map(function (l) {
+    return '<li' + (cur && l.id === cur.id ? ' data-ws-cur="1"' : '') + '><b>' + h(wsText_(l.days)) + '</b><span>' + h(uDay(l.effective_from)) + '-დან' + (cur && l.id === cur.id ? ' · ახლა მოქმედებს' : l.effective_from > today ? ' · ჯერ არ დაწყებულა' : '') + '</span><small>' + h(uNameOfEmail(l.set_by)) + ' · ' + h(uWhen(l.set_at)) + '</small></li>'; }).join('') + '</ul>' : '';
+  return '<section class="wsBox" id="u-ws" data-ws-driver="' + h(x.id) + '"><div class="dpSecHead"><h4>სამუშაო დღეები</h4></div>' + now +
+    (next && (!cur || next.id !== cur.id) ? '<p class="avmHint" data-ws-next="1">' + h(uDay(next.effective_from)) + '-დან იმოქმედებს: ' + h(wsText_(next.days)) + '.</p>' : '') +
+    pick + '<div class="wsRow"><label for="u-ws-from"><span>მოქმედებს ამ დღიდან</span><input type="date" id="u-ws-from" value="' + h(D.from) + '"' + (WS.busy ? ' disabled' : '') + '></label>' +
+    '<button type="button" class="u-btn u-primary" data-ws-save="' + h(x.id) + '"' + (WS.busy || DR.busy ? ' disabled' : '') + '>' + ic('check') + (WS.busy ? 'ინახება…' : 'სამუშაო დღეების შენახვა') + '</button></div>' +
+    (WS.err ? '<p class="u-err-text" role="alert" data-ws-err="1">' + h(WS.err) + '</p>' : '') + (WS.note && WS.note.id === x.id ? '<p role="status" class="wsOk" data-ws-ok="1">' + h(WS.note.text) + '</p>' : '') + plan +
+    '<p class="avmHint">ერთხელ ივსება და ძალაშია, სანამ არ შეცვლი. ცვლილება ძველ პერიოდს არ ცვლის — მოქმედებს მხოლოდ არჩეული დღიდან, ისტორია ინახება. არასამუშაო დღე გაცდენა არ არის; დასვენება და შეკეთება ცალკე ინიშნება ზემოთ. ქვემოთ „შენახვა“ ამ ბლოკს არ ინახავს.</p>' + hist + '</section>';
+}
+async function wsSave_(x) {
+  if (WS.busy || DR.busy || !WS.draft || WS.draft.id !== x.id) return; wsRead_(); var D = WS.draft; WS.note = null;
+  if (!D.days.length) { WS.err = 'აირჩიე ერთი დღე მაინც.'; return drRepaint(); }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(D.from || '')) { WS.err = 'მიუთითე, რომელი დღიდან მოქმედებს.'; return drRepaint(); }
+  try { drReadAll(); } catch (e) {} WS.busy = true; WS.err = ''; drRepaint();
+  var r; try { r = await sb.rpc('driver_schedule_set_v1', { p_company_id: x.co, p_driver_id: x.d.id, p_days: D.days.slice().sort(function (a, b) { return a - b; }), p_effective_from: D.from, p_expected_id: D.base }); } catch (e) { r = { error: e }; }
+  WS.busy = false; var d = r.data || {};
+  if (r.error || d.ok !== true) {
+    if (d.reason === 'changed') { await wsLoad_(true); var n = wsNewest_(wsLines_(x)); D.base = n ? n.id : null; WS.err = 'ამ მძღოლის სამუშაო დღეები ამასობაში სხვამ შეცვალა — არაფერი შენახულა. ზემოთ ახლანდელი ჩანაწერია: გადახედე და, თუ საჭიროა, შეინახე თავიდან.'; }
+    else WS.err = r.error ? 'ვერ შეინახა: ' + uErr(r.error) : d.reason === 'days' ? 'აირჩიე ერთი დღე მაინც.' : d.reason === 'dates' ? 'თარიღი დასაშვებ ფარგლებს გარეთაა.' : d.reason === 'not_found' ? 'მძღოლის ჩანაწერი ვერ მოიძებნა — განაახლე გვერდი.' : 'ვერ შეინახა.';
+    return drRepaint();
+  }
+  await wsLoad_(true); WS.draft = null; WS.note = { id: x.id, text: d.unchanged ? 'ეს გრაფიკი უკვე ასეა შენახული — ახალი ჩანაწერი არ დამატებულა.' : 'შენახულია: ' + wsText_(d.days) + ' · მოქმედებს ' + uDay(d.effective_from) + '-დან.' };
+  feedback(x.name + ' — სამუშაო დღეები ' + (d.unchanged ? 'უცვლელია' : 'შენახულია: ' + wsText_(d.days) + ' · ' + uDay(d.effective_from) + '-დან') + '.'); drRepaint();
+}
+var wsDrv = PAGES.drivers, wsClick0 = wsDrv.click, wsPaint0 = wsDrv.paint, wsEditing0 = wsDrv.editing, wsEditor0 = drEditorHtml, wsRow0 = drRowHtml, wsReadAll0 = drReadAll;
+wsDrv.paint = function (view) { wsLoad_(); return wsPaint0.call(wsDrv, view); };
+wsDrv.editing = function () { return wsEditing0.call(wsDrv) || WS.busy; };
+wsDrv.click = function (e, el) {
+  var a = el.closest('[data-ws-day]');
+  if (a) { var x = DR.edit && drFind(DR.edit); if (!x || WS.busy) return; var D = wsDraft_(x), n = Number(a.getAttribute('data-ws-day')), i = D.days.indexOf(n); if (i >= 0) D.days.splice(i, 1); else D.days.push(n); WS.err = ''; WS.note = null; try { drReadAll(); } catch (e2) {} return drRepaint(); }
+  if ((a = el.closest('[data-ws-save]'))) { var y = DR.edit && drFind(DR.edit); if (y && !a.disabled) return wsSave_(y); return; }
+  if (WS.busy && el.closest('[data-u-dr-save]')) return;
+  if (el.closest('[data-u-edit], [data-u-dr-close]')) { WS.draft = null; WS.err = ''; WS.note = null; }
+  return wsClick0.call(wsDrv, e, el);
+};
+drReadAll = function () { wsRead_(); return wsReadAll0.apply(this, arguments); };
+drEditorHtml = function (x) { var s = wsEditor0(x), i = s.lastIndexOf('<div class="dpFooter">'); return i < 0 ? s : s.slice(0, i) + wsBox_(x) + s.slice(i); };
+/* the row itself says when a current driver has no working days on record */
+drRowHtml = function (x) {
+  var s = wsRow0(x); if (WS.off || !WS.by || x.d._unreg || !x.d.id || x.d.active === false) return s;
+  return wsOn_(wsLines_(x), workToday_()) ? s : s.replace('</span>', '</span><small class="wsRowNone" data-ws-row="none" title="ამ მძღოლის სამუშაო დღეები ჯერ არ არის მითითებული — გახსენი და აირჩიე">სამუშაო დღეები მითითებული არ არის</small>');
 };
 })();
 </script>
