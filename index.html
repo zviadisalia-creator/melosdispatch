@@ -12604,6 +12604,18 @@ body.uim .u-tm-form .u-tm-mini .u-input{max-width:none;font-size:15px}
 body.uim .u-tm-form .u-tm-calc{background:var(--u-soft);border-radius:8px;padding:9px 12px;margin:10px 0 12px;line-height:1.7}
 body.uim .u-tm-calc .u-tm-bad{color:var(--u-bad)}
 body.uim .u-tm-form .u-tm-err{color:var(--u-bad);background:var(--u-bad-bg);border-radius:8px;padding:9px 12px;line-height:1.7}
+/* DOS-DISP-12: the review of records that already stand under a new dispatcher's name */
+.u-tm-rev{border:1px solid var(--u-line);border-radius:10px;padding:12px 14px;margin:10px 0 4px;background:var(--u-warn-bg,rgba(200,150,40,.08))}
+.u-tm-revh{font-weight:700;font-size:13px;margin-bottom:4px}
+.u-tm-revp{margin:0 0 8px;line-height:1.7}
+.u-tm-revn{color:var(--u-bad);margin:0 0 8px;line-height:1.7}
+.u-tm-revl{max-height:230px;overflow:auto;margin:0 0 10px;border:1px solid var(--u-line);border-radius:8px;background:var(--u-card,transparent)}
+.u-tm-revl table{width:100%;border-collapse:collapse;font-size:11.5px;table-layout:fixed}
+.u-tm-revl th:nth-child(1){width:35%}.u-tm-revl th:nth-child(2){width:17%}.u-tm-revl th:nth-child(3){width:22%}.u-tm-revl th:nth-child(4){width:26%}
+.u-tm-revl th,.u-tm-revl td{text-align:left;padding:6px 9px;border-bottom:1px solid var(--u-line);vertical-align:top;white-space:normal;overflow-wrap:anywhere}
+.u-tm-revl tr:last-child td{border-bottom:0}
+.u-tm-revl th{font-weight:600;color:var(--u-muted);overflow-wrap:normal;white-space:nowrap}
+.u-tm-reva{display:flex;gap:9px;flex-wrap:wrap;justify-content:flex-end}
 body.uim .u-tm-form .u-tm-err[hidden]{display:none}
 body.uim .u-tm-form .u-tm-stalehint{display:flex;gap:6px;align-items:flex-start;color:var(--u-warm)}
 body.uim .u-tm-form .u-tm-stalehint .u-ic{width:13px;height:13px;flex:none;margin-top:3px}
@@ -20115,6 +20127,7 @@ function tmOpen(kind, x, trigger) {
   if (first) { try { first.focus({ preventScroll: true }); } catch (e) {} }
 }
 function tmClose() {
+  TMR = null;
   var dl = document.getElementById('u-tm-dlg'), sel = TM.ret, fresh = TM.dlg && TM.dlg.reread; TM.dlg = null; TM.ret = null; if (!tmAddPending()) TM.add = null;
   if (dl && dl.open) { try { dl.close(); } catch (e) { dl.removeAttribute('open'); } }
   if (fresh && uiActive() && MTAB === 'team') render();                               /* a conflict read new profile rows: the page shows them now */
@@ -20223,6 +20236,7 @@ function tmUuid() {
 }
 /* what each refusal of dispatcher_create_v1 means for the person filling the form (the entered values stay in the form) */
 function tmCreateErr(err) {
+  var rb = tmRevBlocked(err); if (rb) return rb;
   var c = String(err && err.code || ''), m = String(err && err.message || ''), arg = (m.match(/\(([^)]*)\)/) || [])[1] || '';
   if (c === '42501') return 'დისპეჩერის დამატება შეუძლია მხოლოდ მენეჯმენტს.';
   if (tmAbsent(err)) return 'დისპეჩერის დამატება სერვერზე ჯერ არ არის ჩართული.';
@@ -20270,7 +20284,7 @@ function tmTxt(html) { var t = document.createElement('template'); t.innerHTML =
    the permission check (it runs before the lookup), a missing function — says nothing about the earlier attempt: it stays unknown */
 function tmCreateNotRecorded(err) {
   return /^(22023|23505)$/.test(String(err && err.code || '')) &&
-    /dispatcher_create_v1: (name_invalid|email_invalid|companies_missing|company_unknown|email_is_management|email_exists_active|email_exists_inactive|name_exists|name_in_records)\b/.test(String(err && err.message || ''));
+    /dispatcher_create_v1: (name_invalid|email_invalid|companies_missing|company_unknown|email_is_management|email_exists_active|email_exists_inactive|name_exists|name_in_records)\b|dispatcher_create_confirmed_v1: (review_stale|review_blocked)\b/.test(String(err && err.message || ''));
 }
 /* creation of a dispatcher account. One request at a time: made at the first submit with its frozen content and id, kept in TM.add (not
    in the dialog) until the server's answer resolves it; the answer is written only into a form that shows THIS request — the one it was
@@ -20286,7 +20300,7 @@ async function tmCreate() {
   if (!f || TM.saving || !TM.dlg || TM.dlg.kind !== 'add') return;
   var btn = f.querySelector('#u-tm-save');
   if (btn.disabled) return;
-  var req = tmAddPending(), check = !!req;
+  var req = tmAddPending(), check = !!req && !req.fresh; if (req) req.fresh = false;
   if (req && req.state !== 'unknown') return;                                        /* still being sent: nothing is sent twice */
   if (!req) {
     var v = tmAddRead(f); if (v.err) return tmAddSay(f, v.err + ' დისპეჩერი არ დაემატა.');
@@ -20302,13 +20316,14 @@ async function tmCreate() {
   };
   TM.saving = true; tmAddLock(f, true, req.p); btn.disabled = true; btn.textContent = check ? 'მოწმდება…' : 'ემატება…'; f.querySelector('#u-tm-err').hidden = true;
   try {
-    var r = await sb.rpc('dispatcher_create_v1', Object.assign({ p_request_id: req.id }, req.p));
+    var r = await sb.rpc(req.token ? 'dispatcher_create_confirmed_v1' : 'dispatcher_create_v1', Object.assign({ p_request_id: req.id }, req.p, req.token ? { p_token: req.token } : {}));
     if (!USER || USER.email !== email || TM.add !== req) return;
     var g = view();
     if (r && r.error) {
       var m = String(r.error.message || ''), arg = (m.match(/\(([^)]*)\)/) || [])[1] || '', mis = /request_payload_mismatch/.test(m);
       if (!tmKnownRefusal(r.error) || (check && !mis && !tmCreateNotRecorded(r.error))) { unknown(uErr(r.error)); return; }
       TM.add = null;
+      if (!mis && g && (/dispatcher_create_v1: name_in_records\b/.test(m) || /dispatcher_create_confirmed_v1: review_stale\b/.test(m))) { tmReview(g, req.p, /review_stale/.test(m) ? 'ჩანაწერები შეიცვალა მას შემდეგ, რაც ნახე — გადახედე ხელახლა. დისპეჩერი არ დაემატა.' : ''); return; }
       var no = mis ? 'ეს მოთხოვნა უკვე სხვა შინაარსით არის გამოყენებული (' + h(arg) + ') — ახალი ანგარიში არ შექმნილა. შეამოწმე დისპეჩერების სია.' : tmCreateErr(r.error) + ' დისპეჩერი არ დაემატა.';
       if (g) { tmAddLock(g, false); tmAddSay(g, no); } else feedback(req.p.p_name + ' — ' + tmTxt(no), true);
       return;
@@ -20338,6 +20353,93 @@ async function tmCreate() {
     TM.saving = false;
     var g2 = view(), b2 = g2 && g2.querySelector('#u-tm-save'); if (b2) { b2.disabled = false; b2.textContent = tmAddPending() ? 'შედეგის შემოწმება' : 'დამატება'; }
   }
+}
+/* DOS-DISP-12 · a new dispatcher whose NAME already stands in records (a trainee who becomes a dispatcher). The server keeps refusing such a name in the
+   normal creation; what this adds is the way forward the owner approved: the manager is shown what stands under the name (counts and the records
+   themselves - company, day, status - for the manager's own companies only), and may explicitly confirm that it is the same person. The confirmation
+   carries the token of exactly the reviewed identity and records; the server re-reads them inside the creation and refuses if anything changed, if a
+   record lies outside the manager's companies, or if an account already carries the e-mail or the name. Cancel changes nothing. */
+var TMR = null;                                                                       /* the review on screen: { p, rv, by } */
+function tmRevBlockedText(reason) {
+  return reason === 'records_outside_scope' ? 'ამ სახელზე ჩანაწერები არის კომპანიაში, რომელზეც წვდომა არ გაქვს. დადასტურება შეუძლია მენეჯერს, რომელსაც ყველა შესაბამის კომპანიაზე აქვს წვდომა.'
+    : reason === 'companies_outside_scope' ? 'მონიშნულ კომპანიაზე წვდომა არ გაქვს.'
+    : reason === 'email_is_management' ? 'ეს ელფოსტა მენეჯმენტის ანგარიშია — დისპეჩერად ვერ დაემატება.'
+    : reason === 'email_exists_active' ? 'ეს ელფოსტა უკვე აქტიური დისპეჩერის ანგარიშია.'
+    : reason === 'email_exists_inactive' ? 'ეს ელფოსტა გამორთული დისპეჩერის ანგარიშია. თუ იგივე ადამიანია, ჩართე გვერდზე „წვდომა და დარჩენილი საქმეები“.'
+    : reason === 'name_exists_active' ? 'ეს სახელი უკვე აქტიურ ანგარიშზეა. ერთი სახელი ორ ანგარიშზე ვერ იქნება.'
+    : reason === 'name_exists_inactive' ? 'ეს სახელი გამორთულ ანგარიშზეა. თუ იგივე ადამიანია, ჩართე მისი ძველი ანგარიში.'
+    : 'დადასტურება ამ შემთხვევაში შეუძლებელია (' + h(String(reason || '')) + ').';
+}
+function tmRevBlocked(err) {
+  var m = String(err && err.message || ''), x = m.match(/dispatcher_create_confirmed_v1: review_blocked \(([a-z_]+)\)/);
+  if (x) return tmRevBlockedText(x[1]);
+  return /dispatcher_create_confirmed_v1: review_stale/.test(m) ? 'ჩანაწერები შეიცვალა მას შემდეგ, რაც ნახე.' : '';
+}
+function tmRevClose(f, unlock) {
+  TMR = null; if (!f) return;
+  var o = f.querySelector('#u-tm-rev'); if (o) { o.hidden = true; o.innerHTML = ''; }
+  var a = f.querySelector('.u-tm-dact'); if (a) a.hidden = false;
+  if (unlock) tmAddLock(f, false);
+}
+function tmRevHtml(rv, note) {
+  var c = rv.counts || {}, blocked = rv.state === 'blocked', recs = rv.records || [], oth = rv.other || [];
+  var ST = { deleted: 'წაშლილი', canceled: 'გაუქმებული', delivered: 'ჩაბარებული', picked_up: 'აღებული', assigned: 'მინიჭებული', 'new': 'ახალი', active: 'აქტიური', inactive: 'გამორთული', ended: 'დასრულებული', cover: 'ჩანაცვლება', rest: 'დასვენება', repair: 'შეკეთება' };
+  var OT = { shift_close: 'ცვლის დახურვა', shift_close_wait: 'დახურვის მოლოდინი', load_waivers: 'ახსნა-განმარტება', day_plan: 'დღის გეგმა', week_roster: 'კვირის განრიგი', call_analysis: 'ზარის შეფასება', call_logs: 'ზარი', close_event: 'დახურვის მცდელობა' };
+  var st = function (s) { return ST[s] || h(String(s || '—')); }, day = function (d) { return d ? h(uDay(String(d))) + ' ' + h(String(d).slice(0, 4)) : '—'; };
+  var sum = [['loads', 'ტვირთი'], ['drivers', 'მძღოლი'], ['periods', 'მძღოლის პერიოდი'], ['history', 'ისტორიის ჩანაწერი']].filter(function (k) { return c[k[0]] > 0; }).map(function (k) { return k[1] + ' — ' + c[k[0]]; });
+  var ot = {}; oth.forEach(function (o) { var k = OT[o.table] || 'სხვა ჩანაწერი'; ot[k] = (ot[k] || 0) + Number(o.n || 0); });
+  var otl = Object.keys(ot).map(function (k) { return k + ' — ' + ot[k]; }).join(' · ');
+  var rows = recs.map(function (r) {
+    var what = r.kind === 'load' ? 'ტვირთი ' + h(r.ref) + (r.role === 'booking' ? ' · დაჯავშნის ჩანაწერი' : '') + (r.driver ? '<br>მძღოლი: ' + h(r.driver) : '<br>მძღოლი არ არის')
+      : r.kind === 'driver' ? 'მძღოლი ' + h(r.ref) : r.kind === 'period' ? 'მძღოლის პერიოდი · ' + h(r.ref) : 'ისტორიის ჩანაწერი' + (r.orders != null ? ' · ' + h(String(r.orders)) + ' ტვირთი' : '');
+    var when = r.kind === 'load' ? 'ჩაიწერა ' + day(r.day) : r.kind === 'period' || r.kind === 'history' ? day(r.day) + (r.to ? ' – ' + day(r.to) : '') : day(r.day);
+    var state = st(r.status) + (r.kind === 'load' ? (r.delivered ? '' : r.picked_up ? ' · ჩაბარება არ ყოფილა' : ' · აღება და ჩაბარება არ ყოფილა') : '');
+    return '<tr><td>' + what + '</td><td>' + h(r.code || '—') + '</td><td>' + when + '</td><td>' + state + '</td></tr>';
+  }).join('');
+  var more = rv.records_total > recs.length ? '<p class="u-tm-hint">ნაჩვენებია პირველი ' + recs.length + ' ჩანაწერი ' + h(String(rv.records_total)) + '-დან.</p>' : '';
+  return '<div class="u-tm-revh" id="u-tm-revh">ამ სახელზე უკვე არსებობს ჩანაწერები</div>' +
+    '<p class="u-tm-revp">„' + h(rv.name) + '“' + (sum.length ? ' — ' + sum.join(' · ') : '') + '. ამ სახელზე ანგარიში არ არსებობს.' + (otl ? ' სხვა ჩანაწერები ამ სახელით: ' + h(otl) + '.' : '') + '</p>' +
+    (blocked ? '<p class="u-tm-revn" role="alert">' + tmRevBlockedText(rv.reason) + ' დისპეჩერი არ დაემატა.</p>'
+      : '<p class="u-tm-revp">თუ იგივე ადამიანია, ახალი ანგარიში ამ ჩანაწერებს სახელით მიიბამს: დისპეჩერი მათ დაინახავს და მის ბარათზე გამოჩნდება. თვითონ ჩანაწერები არ იცვლება. თუ სხვა ადამიანია — გააუქმე და სახელი გაარჩიე (მაგ. მეორე სახელის ინიციალით).</p>') +
+    (note ? '<p class="u-tm-revn" role="alert">' + h(note) + '</p>' : '') +
+    (rows ? '<div class="u-tm-revl" id="u-tm-revl" hidden><table><thead><tr><th>ჩანაწერი</th><th>კომპანია</th><th>თარიღი</th><th>სტატუსი</th></tr></thead><tbody>' + rows + '</tbody></table></div>' + more : '') +
+    '<div class="u-tm-reva">' + (rows ? '<button type="button" class="u-btn" data-u-tm-rev="list" aria-expanded="false" aria-controls="u-tm-revl">ჩანაწერების ნახვა</button>' : '') +
+      (blocked ? '' : '<button type="button" class="u-btn u-primary" data-u-tm-rev="ok">იგივე პიროვნებაა — დამატება</button>') + '<button type="button" class="u-btn" data-u-tm-rev="cancel">გაუქმება</button></div>';
+}
+/* opened by the creation's refusal "name in records": reads the review and shows it inside the add form; the form's own fields stay locked on the
+   identity that is being reviewed, so what the manager confirms is exactly what the form shows */
+async function tmReview(f, p, note) {
+  var email = USER && USER.email, did = TM.dlg, box = f.querySelector('#u-tm-rev'), act = f.querySelector('.u-tm-dact');
+  if (!box) { box = document.createElement('div'); box.id = 'u-tm-rev'; box.className = 'u-tm-rev'; box.setAttribute('role', 'group'); box.setAttribute('aria-labelledby', 'u-tm-revh'); f.insertBefore(box, act); }
+  var R = TMR = { p: p, rv: null, by: email };
+  tmAddLock(f, true, p); f.querySelector('#u-tm-err').hidden = true; if (act) act.hidden = true;
+  box.hidden = false; box.innerHTML = '<p class="u-tm-revp">ამ სახელზე ჩანაწერები მოწმდება…</p>';
+  var r; try { r = await sb.rpc('dispatcher_identity_review_v1', { p_name: p.p_name, p_email: p.p_email, p_company_codes: p.p_company_codes }); } catch (e) { r = { error: e }; }
+  if (!USER || USER.email !== email || TM.dlg !== did || TMR !== R || !f.isConnected) return;
+  var rv = r && !r.error ? r.data : null;
+  if (!rv || rv.ok !== true) {
+    tmRevClose(f, true);
+    tmAddSay(f, (r && r.error && tmAbsent(r.error) ? 'ეს სახელი უკვე არსებულ ჩანაწერებშია; ჩანაწერების ნახვა და დადასტურება სერვერზე ჯერ არ არის ჩართული.' : 'ეს სახელი უკვე არსებულ ჩანაწერებშია, მაგრამ ჩანაწერების წაკითხვა ვერ მოხერხდა (' + h(uErr(r && r.error)) + ') — სცადე ხელახლა.') + ' დისპეჩერი არ დაემატა.');
+    return;
+  }
+  if (rv.state === 'none') { tmRevClose(f, true); tmAddSay(f, 'ამ სახელზე ჩანაწერი აღარ ჩანს — დააჭირე „დამატება“ ხელახლა. დისპეჩერი ჯერ არ დაემატა.'); return; }
+  R.rv = rv; box.innerHTML = tmRevHtml(rv, note);
+  var first = box.querySelector('[data-u-tm-rev]'); if (first) { try { first.focus({ preventScroll: true }); } catch (e) {} }
+  try { box.scrollIntoView({ block: 'nearest' }); } catch (e) {}
+}
+function tmRevClick(act) {
+  var dl = document.getElementById('u-tm-dlg'), f = dl && dl.querySelector('#u-tm-addf'), R = TMR; if (!f) return;
+  if (act === 'list') {
+    var l = f.querySelector('#u-tm-revl'), b = f.querySelector('[data-u-tm-rev="list"]'); if (!l || !b) return;
+    l.hidden = !l.hidden; b.textContent = l.hidden ? 'ჩანაწერების ნახვა' : 'ჩანაწერების დამალვა'; b.setAttribute('aria-expanded', l.hidden ? 'false' : 'true'); try { b.scrollIntoView({ block: 'nearest' }); } catch (e) {} return;
+  }
+  if (act === 'cancel') { tmRevClose(f, true); var n = f.querySelector('#u-tm-aname'); if (n) { try { n.focus({ preventScroll: true }); } catch (e) {} } return; }
+  /* "the same person — add": a NEW request with the reviewed content and the review's token; it goes through the same sending, unknown-result and
+     check logic as every creation (tmCreate) */
+  if (act !== 'ok' || !R || !R.rv || R.rv.state !== 'review' || !R.rv.token || TM.saving || !USER || R.by !== USER.email || tmAddPending()) return;
+  tmRevClose(f, false);
+  TM.add = { id: tmUuid(), p: R.p, by: USER.email, state: 'unknown', why: '', check: false, token: R.rv.token, fresh: true };
+  tmCreate();
 }
 function tmFind(id) { return (TM.last || []).filter(function (x) { return x.id === id; })[0] || null; }
 /* DOS-ATLAS-MGMT-20261203 a6 · დისპეჩერები: ეტალონის გვერდი (ადგილები მისაბმელის ზომით, სია), მფლობელის 2026-12-05-ის შესწორებებით. */
@@ -20524,7 +20626,8 @@ PAGES.team = {
   click: function (e, el) {
     var a, dl = document.getElementById('u-tm-dlg');
     if (dl && dl.contains(el)) {
-      if (el.closest('[data-u-tm-close]') || el === dl) tmClose();
+      if ((a = el.closest('[data-u-tm-rev]'))) tmRevClick(a.getAttribute('data-u-tm-rev'));
+      else if (el.closest('[data-u-tm-close]') || el === dl) tmClose();
       else if (el.closest('[data-u-tm-load]') && TM.dlg) tmLoadSaved(TM.dlg.id);
       else if (el.closest('[data-u-tm-reread]') && TM.dlg && TM.dlg.conflict) tmConflict(TM.dlg.id, TM.dlg.conflict.mine);
       return;
