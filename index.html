@@ -15349,6 +15349,15 @@ OTHER DEALINGS IN THE FONT SOFTWARE. -->
 .dpPage{padding:0!important;margin:0!important;max-width:none!important;width:100%!important;background:transparent!important}
 .dpHost{display:block}
 </style>
+<style id="astra-css">
+/* DOS-DISP-17 · the only rules the Astra page adds to the application's own style sheet: the page slot. Everything else lives inside its shadow root. */
+.astPage{padding:0!important;margin:0 0 -78px!important;max-width:none!important;width:100%!important;background:transparent!important}
+.astHost{display:block}
+/* the older assistant's floating button would cover this page's own "send"; it is there again on every other page */
+body:has(#u-astra) #aiChatLaunch{display:none}
+/* one more menu entry: two to four pixels less between entries keeps the menu on one row on 1366-wide laptops, as it is today */
+@media(min-width:1300px) and (max-width:1419px){body.uim.uim #tabsMgmt{gap:10px}}
+</style>
 <style id="ws-css">
 /* Stage 2: a driver's working days in the driver profile of the Drivers page (full width, like the blocks above it); the existing tokens and buttons are reused */
 body.uim #driversWorkspace .wsBox { grid-column: 1 / -1; min-width: 0; margin: 0; padding: 12px var(--inset, 18px) 14px; border-top: 1px solid var(--record-rule, var(--u-line)); color: var(--u-text); font-size: 13px; line-height: 1.6; }
@@ -16181,6 +16190,7 @@ var NAV = [
   { k: 'drivers', l: 'მძღოლები', i: 'truck' },
   { k: 'shifts', l: 'ცვლები', i: 'calendar-check-2', badge: true },
   { k: 'fin', l: 'ფინანსები', i: 'receipt' },   /* DOS-ATLAS-MGMT-20261203 a8f */
+  { k: 'astra', l: 'Astra', i: 'sparkles' },   /* DOS-DISP-17 */
   { k: 'gross', l: 'GROSS', i: 'chart', sub: [['gross', 'GROSS'], ['analysis', 'ანალიზი'], ['leaderboard', 'რეიტინგი'], ['paymix', 'გადახდის მეთოდები'], ['mgsummary', 'SD-ის შეჯამება']] },
   { k: 'finance', l: 'ფინანსები', i: 'receipt', sub: [['finance', 'მიმოხილვა'], ['mgchecks', 'ჩეკები'], ['receivables', 'ინვოისები და მისაღები'], ['payroll', 'მძღოლების ანგარიშსწორება'], ['disppay', 'დისპეჩერების ანაზღაურება'], ['expenses', 'ხარჯები']] },
   { k: 'mgwork', l: 'ოპერაციები', i: 'route', sub: [['mgwork', 'დღის გეგმა'], ['liveboard', 'ცოცხალი დაფა'], ['liveloads', 'ტვირთები'], ['coverage', 'მიმაგრება და დასვენება'], ['exceptions', 'სხვა საკითხები'], ['mghome', 'საკითხების მიმოხილვა'], ['closes', 'ახსნები და დახურვები — ძველი ხედი'], ['drvstats', 'მძღოლების სტატისტიკა და გადაბარება'], ['dispatchers', 'დისპეჩერების წვდომა']] }
@@ -16195,7 +16205,7 @@ function pendingCount() { try { return mgiReady_() ? MGI.waivers.filter(function
 function paintNav() {
   var box = document.getElementById('tabsMgmt'); if (!box) return;
   var g = navGroup(MTAB), pc = pendingCount();
-  var html = '<div class="u-navlabel">სამუშაო სივრცე</div>' + NAV.filter(function (x) { return !NAV_HIDE[x.k] && (PAGES[x.k] || legacyKnown(x.k)); }).map(function (x) {
+  var html = '<div class="u-navlabel">სამუშაო სივრცე</div>' + NAV.filter(function (x) { return !NAV_HIDE[x.k] && (x.k !== 'astra' || !!(ASTV && ASTV.may())) && (PAGES[x.k] || legacyKnown(x.k)); }).map(function (x) {
     var on = g && g.k === x.k;
     return '<div class="u-navgroup"><button type="button" data-u-route="' + x.k + '" class="' + (on ? 'on' : '') + '"' + (on ? ' aria-current="' + (x.sub ? 'true' : 'page') + '"' : '') + '>' + ic(x.i) +
       '<span class="u-navfull">' + h(x.l) + '</span><span class="u-navshort">' + h(x.s || x.l) + '</span>' + (x.badge && pc ? '<span class="u-navcount" title="პასუხის მოლოდინში">' + pc + '</span>' : '') + '</button>' +
@@ -24305,6 +24315,202 @@ var DPX = (function () {
  var provider = function () { try { return (DPV.S.prod && DPV.S.prod.d && DPV.S.prod.d.persons) || []; } catch (e) { return []; } };
  DPP.driverWeeks = function (F, C, q) { return merge(base(F, C, q), (q && q.persons) || provider(), q); };
  return { merge: merge, base: base };
+})();
+
+/* DOS-DISP-17 · Astra - the management chat as a page of the application. It SHOWS what the server holds and decides nothing: every question goes to
+   astra_chat_ask_v1 and every reading to astra_chat_open_v1 through the page's own signed-in client; who and when a question is about, the records, the
+   checks and the names are the server's. Model text arrives only after the server's check and is written as text, never as markup. A dispatcher never gets
+   here: the menu, the routes and "view as" belong to the management layer, and the server refuses every other account whatever the page does. */
+var ASTV = (function () {
+ var page = null, host = null, root = null, EP = 0, NAVN = 0, timer = 0;
+ var fresh = function () { return { email: null, chat: null, chats: [], turns: [], people: null, busy: false, pending: null, fixOpen: null, problem: '', off: '', warn: '', key: null, loaded: false, loading: false, polls: 0, stuck: false }; }, S = fresh();
+ var $ = function (id) { return root.getElementById(id); }, narrow = window.matchMedia('(max-width:820px)');
+ var on = function () { return MTAB === 'astra' && mgiActive_() && !!host && host.isConnected; };
+ /* ---- drawing an answer (from the tested demonstration screen, unchanged) ---- */
+ function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+ function d2(s) { return s ? s.slice(8, 10) + '.' + s.slice(5, 7) + '.' + s.slice(0, 4) : ''; }
+ var KIND = { last_30_days: 'ბოლო 30 დღე', default_last_30_days: 'ბოლო 30 დღე · პერიოდი არ დაგისახელებიათ', preceding_30_days: 'წინა 30 დღე', previous_calendar_month: 'წინა კალენდარული თვე', month_to_date: 'ეს თვე დღემდე', calendar_month: 'კალენდარული თვე', previous_week: 'წინა კვირა', week_to_date: 'ეს კვირა დღემდე', last_7_days: 'ბოლო 7 დღე', last_days: 'ბოლო დღეები', yesterday: 'გუშინ', today: 'დღეს', dates: 'თქვენი თარიღები', chosen: 'თქვენი არჩევანი' };
+ var TYPE = { unit: 'სამუშაო ჩანაწერი', later: 'მოგვიანებით ცნობილი ფაქტი', call: 'ზარი', sms: 'შეტყობინება', close: 'ცვლის დახურვა', risk: 'გადაუდებელი შემთხვევა', finance: 'კვირის ფინანსური შედეგი', peer: 'შედარების კონტექსტი · მხოლოდ ინფორმაციისთვის', context: 'მძღოლის პირობები', gone: 'გაუქმება / წაშლა', activity: 'სამუშაო აქტივობა', development: 'განვითარება დროში', digest: 'შეჯამება · წესით დათვლილი', conclusion: 'დასკვნა · წესით შემოწმებული' };
+ var ACTOR = { dispatcher: 'დისპეჩერი', record: 'ჩანაწერი', other_author: 'სხვა ავტორი', helper: 'დამხმარე', other: 'სხვა პირი', unknown: 'უცნობი' }, STATE = { VERIFIED: 'დადასტურებულია', NOT_DUE: 'არ მოეთხოვებოდა', PENDING: 'მოლოდინშია', UNKNOWN: 'გაურკვეველია', DISPUTED: 'სადავოა' };
+ var ASKBACK = { not_understood: 'ვერ გავიგე ეს სიტყვები: ', not_supported: 'ამაზე Astra არ პასუხობს: ', deferred: 'Astra-ს ასეთი ჩანაწერები ჯერ არ აქვს: ', nothing_to_refer: 'რას გულისხმობთ? დაწერეთ, რა გაინტერესებთ, მაგალითად: დაგეგმვა, კვირის შედეგები, ტვირთის ხარისხი, ცვლის დახურვა ან გაუქმებული ტვირთები.' };
+ /* the question is worked out by the application itself; a part it did not understand is said here instead of being passed over */
+ function askBack(turn) {
+  var sc = turn.scope || {}, u = sc.understood || {}, a = el('div', 'a'), what = sc.reason === 'not_understood' ? (u.unknown || []).join(', ') : sc.reason === 'nothing_to_refer' ? '' : u.left_out_ka || ''; a.appendChild(el('p', 'lead', ASKBACK[sc.reason] + what + (what ? '.' : '')));
+  var can = sc.reason === 'not_understood', o = el('div', 'opts'), h = { dispatcher: sc.dispatcher, reading_confirmed: true }; if (sc.driver) h.driver = sc.driver; if (sc.period_kind === 'chosen') { h.from = sc.from; h.to = sc.to; h.compare = !!sc.compare_from; }
+  if (can) { a.appendChild(el('p', null, 'დანარჩენი ასე გავიგე: ' + (u.reading || 'საერთო სურათი') + ' · ' + sc.dispatcher + (sc.driver ? ' · მძღოლი ' + sc.driver : '') + ' · ' + d2(sc.from) + ' – ' + d2(sc.to) + (sc.compare_from ? ' · შედარება ' + d2(sc.compare_from) + ' – ' + d2(sc.compare_to) : ''))); var g = el('button', null, 'უპასუხე ამ სიტყვების გარეშე'); g.type = 'button'; g.onclick = function () { ask(turn.question, h); }; o.appendChild(g); }
+  var e = el('button', null, 'კითხვის შეცვლა'); e.type = 'button'; e.onclick = function () { $('t').value = turn.question; grow(); $('t').focus(); }; o.appendChild(e); a.appendChild(o); a.appendChild(el('p', 'note', 'არაფერი გაგზავნილა.')); return a;
+ }
+ var CLAR = { no_subject: 'ვის შესახებ გაინტერესებთ? აირჩიეთ დისპეჩერი:', which_dispatcher: 'ამ სახელს რამდენიმე დისპეჩერი ემთხვევა. რომელს გულისხმობთ?', two_dispatchers: 'ერთ პასუხში ორი დისპეჩერის შედარება ჯერ არ შემიძლია. ვისით დავიწყო?', dispatcher_or_driver: 'ეს სახელი დისპეჩერსაც ემთხვევა და მძღოლსაც. ვის გულისხმობთ?', which_driver: 'ამ სახელს რამდენიმე მძღოლი ემთხვევა. რომელს გულისხმობთ?', unknown_dispatcher: 'ასეთი დისპეჩერი თქვენთვის ხელმისაწვდომ კომპანიებში არ ჩანს. აირჩიეთ:' };
+ var HOLD = { disabled: 'Astra-ს საუბარი გამორთულია.', budget_unknown: 'საუბრის ბიუჯეტი დადგენილი არ არის, ამიტომ კითხვა არ გაიგზავნა.', budget_exhausted: 'თვის ბიუჯეტი ამოწურულია, ამიტომ კითხვა არ გაიგზავნა.', real_delivery_off: 'Astra-ს საუბარი ჯერ ჩართული არ არის.', no_sharing_rules: 'მონაცემთა გაზიარების წესი დადგენილი არ არის, ამიტომ კითხვა არ გაიგზავნა.', not_started: 'Astra ახლა ვერ პასუხობს, კითხვა არ გაგზავნილა. სცადეთ მოგვიანებით.' };
+ var FAIL = function (e) { return e === 'access_changed' ? 'კომპანიაზე წვდომა შეიცვალა, ამიტომ პასუხი არ ჩანს.' : /^(sharing_|guard_)/.test(e || '') ? 'მონაცემთა გაზიარების წესის გამო კითხვა არ გაგზავნილა.' : e === 'not_started' ? HOLD.not_started : ''; };
+ var KFK = { planning_gap: 'ხვალის გეგმა ცვლის დახურვისას მზად არ იყო', planning_unconfirmed: 'ხვალის გეგმა არ ჩანს · პასუხისმგებლობა ცალკე დასადასტურებელია' }, KFA = { shown: 'პასუხშია', withheld: 'პასუხი ამაზე არ გამოჩნდა', absent: 'პასუხში არ არის' };
+
+ function drivers(disp) { var d = S.people && S.people.dispatchers.filter(function (x) { return x.name === disp; })[0]; return d ? d.drivers : []; }
+ function isDriver(name) { return !!(S.people && S.people.dispatchers.some(function (x) { return x.drivers.indexOf(name) >= 0; })); }
+ function isDisp(name) { return !!(S.people && S.people.dispatchers.some(function (x) { return x.name === name; })); }
+
+ function openRecord(rec) {
+  var b = $('dbody'); b.textContent = ''; b.appendChild(el('h3', null, rec.case_title || 'წყარო')); var dl = el('dl');
+  [['რა ჩანს', rec.text], ['როდის', rec.local ? rec.local + (rec.tz ? ' · ' + rec.tz : '') : '—'], ['სახე', TYPE[rec.type] || rec.type], ['ვინ', ACTOR[rec.actor] || rec.actor], ['მდგომარეობა', STATE[rec.state] || rec.state], ['მძღოლი', rec.driver || '—'], ['კომპანია', rec.company || '—'],
+   ['პერიოდი', rec.period === 'previous' ? 'წინა პერიოდი (შედარებისთვის)' : 'არჩეული პერიოდი']].concat(rec.later ? [['დრო', 'მოგვიანებით გახდა ცნობილი · გადაწყვეტილების მომენტში არ იყო']] : []).concat(rec.quote ? [['ციტატა', rec.quote + (rec.quote_ok ? ' · დადასტურებულია' : ' · დაუდასტურებელია')]] : [])
+   .forEach(function (r) { dl.appendChild(el('dt', null, r[0])); dl.appendChild(el('dd', null, r[1] == null ? '—' : String(r[1]))); });
+  b.appendChild(dl); if (/\/ 15/.test(rec.text || '')) b.appendChild(el('p', 'note', 'შეფასება „/ 15“ აპლიკაციაში წესით შენახული ტვირთის ხარისხის ჩანაწერია. Astra შეფასებას არ ანიჭებს და არ ცვლის.')); b.appendChild(el('p', 'note', 'ეს ჩანაწერია აპლიკაციიდან. პასუხის ყოველი წინადადება მხოლოდ ასეთ ჩანაწერებს ეყრდნობა.')); $('drawer').classList.add('on');
+ }
+ function itemNode(it, turn) {
+  var cls = it.basis === 'hypothesis' ? 'hyp' : it.basis === 'responsibility_for_manager' ? 'mgr' : it.basis === 'recommendation' ? 'rec' : it.kind === 'strength' ? 'good' : 'watch', n = el('div', 'it ' + cls);
+  n.appendChild(el('p', null, it.observation_ka)); if (it.uncertainty_ka) n.appendChild(el('p', 'unc', it.uncertainty_ka));
+  if (it.suggestion_ka) { var s = el('p', 'sug'); s.appendChild(el('b', null, it.action_owner === 'manager' ? 'მენეჯერისთვის: ' : 'დისპეჩერისთვის: ')); s.appendChild(document.createTextNode(it.suggestion_ka)); n.appendChild(s); }
+  var chips = el('div', 'chips'), by = {}; (turn.records || []).forEach(function (r) { by[r.id] = r; });
+  (it.fact_ids || []).map(function (id) { return [id, false]; }).concat((it.counter_fact_ids || []).map(function (id) { return [id, true]; })).forEach(function (p) { var r = by[p[0]]; if (!r) return;
+   var c = el('button', 'chip' + (p[1] ? ' c' : '') + (r.state !== 'VERIFIED' && r.state !== 'NOT_DUE' ? ' u' : ''), (p[1] ? 'საპირისპირო · ' : '') + (TYPE[r.type] || r.type).split(' · ')[0] + (r.local ? ' · ' + r.local.slice(8, 10) + '.' + r.local.slice(5, 7) : '')); c.type = 'button'; c.onclick = function () { openRecord(r); }; chips.appendChild(c); });
+  if (chips.childNodes.length) n.appendChild(chips); return n;
+ }
+ var SHOW = 3;                                                                     /* the opening answer stays short: three statements of a kind, the rest one click away */
+ function section(title, nodes, open) { if (!nodes.length) return null; var d = el('details', 'sec'); if (open) d.open = true; var s = el('summary', null, title + ' '); s.appendChild(el('span', 'n', '(' + nodes.length + ')')); d.appendChild(s); nodes.forEach(function (x, i) { if (i >= SHOW) x.hidden = true; d.appendChild(x); });
+  if (nodes.length > SHOW) { var m = el('button', 'link', 'კიდევ ' + (nodes.length - SHOW)); m.type = 'button'; m.onclick = function () { nodes.forEach(function (x) { x.hidden = false; }); m.remove(); }; d.appendChild(m); } return d; }
+ function scopeLine(turn, last) {
+  var sc = turn.scope || {}, n = el('div', 'scope'); if (!sc.dispatcher) return n;
+  n.appendChild(el('span', null, 'პასუხი ეხება:')); n.appendChild(el('b', 'pill' + (sc.inherited && sc.inherited.subject ? ' inh' : ''), sc.dispatcher + (sc.driver ? ' · მძღოლი ' + sc.driver : '')));
+  n.appendChild(el('span', 'pill', (sc.codes || []).join(', '))); n.appendChild(el('span', 'pill' + (sc.inherited && sc.inherited.period ? ' inh' : ''), d2(sc.from) + ' – ' + d2(sc.to) + ' · ' + (KIND[String(sc.period_kind).replace('_shortened', '')] || 'პერიოდი')));
+  if (sc.week) n.appendChild(el('span', 'pill', 'კვირა: ' + d2(sc.week.from) + ' – ' + d2(sc.week.to)));
+  if (sc.compare_from) n.appendChild(el('span', 'pill', 'შედარება: ' + d2(sc.compare_from) + ' – ' + d2(sc.compare_to)));
+  if (sc.understood && sc.understood.reading) n.appendChild(el('span', 'pill', 'კითხვა: ' + sc.understood.reading));
+  if (last) { var b = el('button', 'link', 'შეცვლა'); b.type = 'button'; b.onclick = function () { S.fixOpen = S.fixOpen === turn.n ? null : turn.n; draw(); }; n.appendChild(b); }
+  if (turn.simulated) n.appendChild(el('span', 'sim', 'სიმულირებული პასუხი · რეალური AI არ არის'));
+  return n;
+ }
+ function fixBox(turn) {
+  var sc = turn.scope || {}, box = el('div', 'fix' + (S.fixOpen === turn.n ? ' on' : '')), mk = function (label, node) { var l = el('label', null, label); l.appendChild(node); box.appendChild(l); return node; };
+  var sd = mk('დისპეჩერი', el('select')), sv = mk('მძღოლი', el('select')), fa = mk('დან', el('input')), fb = mk('მდე', el('input')); fa.type = 'date'; fb.type = 'date'; fa.value = sc.from || ''; fb.value = sc.to || '';
+  ((S.people && S.people.dispatchers) || []).forEach(function (d) { var o = el('option', null, d.name); o.value = d.name; if (d.name === sc.dispatcher) o.selected = true; sd.appendChild(o); });
+  var fill = function () { sv.textContent = ''; var o0 = el('option', null, 'ყველა მძღოლი'); o0.value = ''; sv.appendChild(o0); drivers(sd.value).forEach(function (d) { var o = el('option', null, d); o.value = d; if (d === sc.driver) o.selected = true; sv.appendChild(o); }); }; fill(); sd.onchange = fill;
+  var go = el('button', 'go', 'ხელახლა პასუხი ამ არჩევანით'); go.type = 'button'; go.onclick = function () { ask(turn.question, { dispatcher: sd.value, driver: sv.value, from: fa.value, to: fb.value, compare: !!sc.compare_from, reading_confirmed: !!(sc.understood && sc.understood.reading_confirmed) }); }; box.appendChild(go);
+  (sc.other_readings || []).forEach(function (r) { var b = el('button', 'link', 'სხვა წაკითხვა: ' + r.label + ' (' + d2(r.from) + ' – ' + d2(r.to) + ')'); b.type = 'button'; b.onclick = function () { ask(turn.question, { dispatcher: sc.dispatcher, driver: sc.driver || '', from: r.from, to: r.to }); }; box.appendChild(b); });
+  return box;
+ }
+ function answerNode(turn, last) {
+  var a = el('div', 'a'), sc = turn.scope || {}, ans = turn.answer;
+  if (turn.state === 'access_changed') { a.appendChild(el('div', 'warn', 'ამ პასუხის კომპანიაზე წვდომა აღარ გაქვთ, ამიტომ პასუხი და წყაროები აღარ ჩანს.')); return a; }
+  if (turn.state === 'clarify' && sc.reason === 'which_week') { a.appendChild(el('p', 'lead', 'ამ თანხებს რამდენიმე კვირა ემთხვევა. რომელს გულისხმობთ?')); var ow = el('div', 'opts'); (sc.weeks || []).forEach(function (w) { var b = el('button', null, d2(w.from) + ' – ' + d2(w.to)); b.type = 'button'; b.onclick = function () { ask(turn.question, { dispatcher: sc.dispatcher, driver: sc.driver, from: w.from, to: w.to }); }; ow.appendChild(b); }); a.appendChild(ow); return a; }
+  if (turn.state === 'clarify' && ASKBACK[sc.reason]) return askBack(turn);
+  if (turn.state === 'clarify') { a.appendChild(el('p', 'lead', CLAR[sc.reason] || 'დააზუსტეთ, ვის შესახებ გაინტერესებთ.')); var o = el('div', 'opts'); (sc.options || []).forEach(function (name) { var b = el('button', null, name + (isDriver(name) && !isDisp(name) ? ' · მძღოლი' : isDisp(name) && isDriver(name) ? '' : '')); b.type = 'button';
+    b.onclick = function () { ask(turn.question, isDisp(name) ? { dispatcher: name } : { driver: name }); }; o.appendChild(b); }); a.appendChild(o); a.appendChild(el('p', 'note', 'ეს კითხვა აპლიკაციამ დასვა: სანამ არ დააზუსტებთ, არაფერი იგზავნება.')); return a; }
+  a.appendChild(scopeLine(turn, last)); if (last) a.appendChild(fixBox(turn));
+  if (turn.state === 'nothing') { a.appendChild(el('p', 'lead', 'ამ არჩევანზე ჩანაწერი ვერ მოიძებნა. სცადეთ სხვა პერიოდი ან სხვა დისპეჩერი.')); return a; }
+  if (turn.state === 'held') { a.appendChild(el('div', 'warn', HOLD[turn.reason] || 'კითხვა შეჩერებულია.')); return a; }
+  if (turn.state === 'queued' || turn.state === 'claimed') { var w = el('div', 'wait'); w.appendChild(el('span', 'dot')); w.appendChild(document.createTextNode('ჩანაწერებს ვკითხულობ და პასუხს ვამზადებ…')); a.appendChild(w); return a; }
+  if (turn.state === 'failed' || turn.state === 'uncertain') { a.appendChild(el('div', 'warn', FAIL(turn.error || turn.error_code || turn.reason) || 'პასუხის მიღება ვერ მოხერხდა. კითხვა თავისით არ მეორდება — საჭიროებისას დასვით ხელახლა.')); return a; }
+  if (!ans) return a;
+  if (ans.lead_ka) a.appendChild(el('p', 'lead', ans.lead_ka));
+  else if (ans.opening_hidden && (ans.items || []).length) a.appendChild(el('p', 'note', ans.opening_hidden === 'grade' ? 'Astra დისპეჩერს ქულას ან ერთსიტყვიან შეფასებას არ უწერს. ქვემოთ არის ის, რაც ჩანაწერებში ჩანს.' : 'მოკლე შეჯამების სრულად გადამოწმება ვერ მოხერხდა. ქვემოთ არის ცალკეული შედეგები და მათი წყაროები.'));
+  (ans.alerts || []).forEach(function (x) { a.appendChild(el('p', 'warn', x)); });
+  /* the application's own verdicts always stand beside the model's words; their full text opens on a click - or at once when no opening could be shown */
+  if ((ans.conclusions || []).length) { var cb = el('details', 'rule'); cb.open = !ans.lead_ka; cb.appendChild(el('summary', null, 'ჩანაწერებით შემოწმებული: ' + (ans.verdicts || []).join(' · '))); ans.conclusions.forEach(function (c) { cb.appendChild(el('p', null, c)); }); a.appendChild(cb); }
+  var items = (ans.items || []).filter(function (i) { return i.suggestion_ka || (ans.conclusions || []).indexOf(i.observation_ka) < 0; }), pick = function (f) { return items.filter(f).map(function (i) { return itemNode(i, turn); }); }, fact = function (i) { return i.basis === 'verified_fact' || i.basis === 'financial_harm' || i.basis === 'confirmed_missed_opportunity'; };
+  if (!ans.lead_ka && !items.length) a.appendChild(el('div', 'warn', 'პასუხი ვერ გამოჩნდა: შემოწმება ვერ გაიარა. ქვემოთ არის ის, რაც ჩანაწერებშია.'));
+  [section('რა ჩანს კარგად · დადასტურებული ფაქტები', pick(function (i) { return fact(i) && i.kind === 'strength'; }), !ans.lead_ka), section('რას მივაქცევდი ყურადღებას · დადასტურებული ფაქტები', pick(function (i) { return fact(i) && i.kind !== 'strength'; }), !ans.lead_ka),
+   section('ვარაუდები · დადასტურებული არ არის', pick(function (i) { return i.basis === 'hypothesis'; }), !ans.lead_ka), section('მენეჯერის გადასაწყვეტი', pick(function (i) { return i.basis === 'responsibility_for_manager'; }), !ans.lead_ka), section('რეკომენდაციები', pick(function (i) { return i.basis === 'recommendation'; }), !ans.lead_ka)]
+   .forEach(function (s) { if (s) a.appendChild(s); });
+  var miss = (ans.missing_ka || []).concat(ans.notes || []); if (miss.length) { var ul = el('ul', 'miss'); miss.forEach(function (m) { ul.appendChild(el('li', null, m)); }); var sm = section('რა აკლია და რას ეყრდნობა პასუხი', [ul], false); sm.querySelector('.n').textContent = '(' + miss.length + ')'; a.appendChild(sm); }
+  var kf = (ans.key_facts || []).map(function (k) { var r = el('div', 'kf'); r.appendChild(el('b', null, d2(k.day) + (k.driver ? ' · ' + k.driver : ''))); r.appendChild(el('span', null, k.kind === 'load_gone' ? (k.title || '') + ' · ' + (k.text || '') : (KFK[k.kind] || k.title || '') + (k.settled_later ? ' · ტვირთი დახურვის შემდეგ დაიჯავშნა' : ''))); r.appendChild(el('i', null, KFA[k.ai] || '')); return r; });
+  var sk = section('მთავარი ფაქტები ჩანაწერებიდან · პასუხის მიუხედავად ჩანს', kf, false); if (sk) a.appendChild(sk);
+  if (turn.withheld) a.appendChild(el('p', 'note', turn.withheld + ' წინადადება არ გამოჩნდა: შემოწმება ვერ გაიარა.'));
+  a.appendChild(el('p', 'note', 'Astra რჩევას იძლევა: შედეგებს წესები ითვლის, პასუხისმგებლობასა და გამონაკლისებს მენეჯერი წყვეტს.' + (turn.knowledge_version ? ' · ბიზნეს-ცოდნის ვერსია ' + turn.knowledge_version : '')));
+  return a;
+ }
+ /* one account's conversations never outlive that account's turn at the screen: what was shown, typed or still on its way is dropped */
+ function reset() { EP++; NAVN++; clearTimeout(timer); S = fresh(); if (root) { $('thread').textContent = ''; $('chats').textContent = ''; $('t').value = ''; $('dbody').textContent = ''; $('drawer').classList.remove('on'); say(''); } }
+ function rpc(fn, args) { var ep = EP, back = function (r) { return ep === EP ? r : null; };
+  return Promise.resolve().then(function () { return sb.rpc(fn, args || {}); }).then(back, function (e) { return back({ data: null, error: { code: 'NET', message: String(e && e.message || e) } }); }); }
+ /* 'denied' = this account may not; 'absent' = the server part is not installed; 'error' = could not be read */
+ function trouble(r) { if (!r.error) return ''; var c = String(r.error.code || ''), m = String(r.error.message || ''); return /42501/.test(c) || /management only|sign-in/.test(m) ? 'denied' : /PGRST202|42883/.test(c) ? 'absent' : 'error'; }
+ function refused(r) { var p = trouble(r); if (!p) return false; if (p === 'denied') { var e = S.email; reset(); S.email = e; if (MAY.ok) { MAY.ok = false; paintNav(); } } if (p !== 'error') { S.problem = p; draw(); } return p; }
+ function say(text) { var s = $('say'); s.textContent = text || ''; s.hidden = !text; }
+ function load() { S.loading = true; S.problem = ''; draw();
+  return rpc('astra_chat_people_v1', {}).then(function (r) { if (!r) return; if (trouble(r)) { S.loading = false; if (refused(r) === 'error') { S.problem = 'error'; draw(); } return; }
+   S.people = r.data; return list().then(function (ok) { S.loading = false; if (ok) S.loaded = true; else if (!S.problem) S.problem = 'error'; draw(); }); }); }
+ function list() { return rpc('astra_chat_list_v1', {}).then(function (r) { if (!r || refused(r) || !r.data) return false; S.chats = r.data.chats || []; var b = r.data.budget; var m = r.data.limits; S.warn = m && m.level === 'warning' ? 'ამ თვეში საუბრებზე დახარჯულია $' + Number(m.used).toFixed(2) + ', საერთო ლიმიტია $' + Number(m.max) + (r.data.simulated ? ' (სიმულირებული ხარჯი).' : '.') : ''; S.off = r.data.enabled === false || b === 'disabled' ? HOLD[r.data.why] || HOLD.disabled : b === 'ok' ? '' : b === 'unknown' ? HOLD.budget_unknown : HOLD.budget_exhausted; draw(); return true; }); }
+ var waiting = function () { var l = S.turns[S.turns.length - 1]; return !!l && (l.state === 'queued' || l.state === 'claimed'); };
+ /* while an answer is being prepared the page asks for it now and then - less and less often, never while the page is not looked at, and not for ever */
+ function poll() { clearTimeout(timer); if (!on() || !waiting()) return; if (S.polls >= 60) { S.stuck = true; draw(); return; }
+  timer = setTimeout(function () { if (!on()) return; if (document.visibilityState === 'hidden') { poll(); return; } S.polls++; read(S.chat, true); }, S.polls < 8 ? 900 : S.polls < 25 ? 3000 : 10000); }
+ function read(id, again) { return rpc('astra_chat_open_v1', { p_chat: id }).then(function (r) { if (!r || S.chat !== id) return; var p = refused(r); if (p) { if (p === 'error') { if (again) poll(); else { say('საუბარი ვერ ჩაიტვირთა. სცადეთ ხელახლა.'); S.busy = false; draw(); } } return; }
+   if (!r.data || !r.data.ok) { S.chat = null; S.turns = []; S.busy = false; say('ეს საუბარი ვეღარ მოიძებნა.'); draw(); return; }
+   var t = r.data.turns || [], same = again && JSON.stringify(t) === JSON.stringify(S.turns); S.turns = t; S.busy = waiting(); if (!same) draw(); poll(); }); }
+ function openChat(id) { NAVN++; clearTimeout(timer); S.chat = id; S.turns = []; S.pending = null; S.fixOpen = null; S.polls = 0; S.stuck = false; S.busy = true; say(''); $('drawer').classList.remove('on'); draw(); return read(id, false); }
+ function newChat() { NAVN++; clearTimeout(timer); S.chat = null; S.turns = []; S.pending = null; S.fixOpen = null; S.busy = false; S.stuck = false; say(''); $('drawer').classList.remove('on'); draw(); if (!narrow.matches) $('t').focus(); }
+ function ask(q, hint, typed) {
+  q = String(q || '').trim(); if (!q || S.busy || S.off || S.problem || !S.loaded) return false; var nav = NAVN, giveBack = function (text) { say(text); if (typed && !$('t').value) { $('t').value = q; grow(); } };
+  S.busy = true; S.pending = q; S.fixOpen = null; S.polls = 0; S.stuck = false; say(''); draw();
+  /* one press of "send" carries one key. When the connection breaks and the same question is sent again, the key is the same: the server sees one question */
+  var kk = S.key && S.key.q === q && S.key.c === S.chat && S.key.h === JSON.stringify(hint || null) ? S.key : { q: q, c: S.chat, h: JSON.stringify(hint || null), k: crypto.randomUUID() }; S.key = kk; var h2 = {}, hk; for (hk in (hint || {})) h2[hk] = hint[hk]; h2.client_key = kk.k;
+  rpc('astra_chat_ask_v1', { p_chat: kk.c, p_question: q, p_hint: h2 }).then(function (r) { if (!r) return;
+   if (nav !== NAVN) { if (!trouble(r)) list(); return; }                       /* the manager has moved on to another conversation: the answer waits in the list */
+   S.pending = null; S.busy = false; var p = refused(r); if (p === 'denied' || p === 'absent') return;
+   if (p || !r.data) { giveBack('კავშირი გაწყდა და უცნობია, მივიდა თუ არა კითხვა. შეგიძლიათ ხელახლა გაგზავნოთ: იგივე კითხვა ორჯერ არ ჩაითვლება.'); draw(); list(); return; }
+   S.key = null;
+   if (!r.data.ok) { giveBack({ answer_pending: 'წინა კითხვაზე პასუხი ჯერ მზადდება. ცოტა ხანში სცადეთ.', bad_question: 'კითხვა ძალიან გრძელია: დასაშვებია 1500 სიმბოლომდე.', not_found: 'ეს საუბარი ვეღარ მოიძებნა. დაიწყეთ ახალი.' }[r.data.reason] || 'კითხვა ვერ გაიგზავნა. სცადეთ ხელახლა.'); draw(); return; }
+   S.chat = r.data.chat_id; S.busy = true; list(); return read(S.chat, false); });
+  return true;
+ }
+ /* examples use the names this manager can really ask about */
+ function examples() { var d = ((S.people && S.people.dispatchers) || []).map(function (x) { return x.name; }), n = d.length, o = []; if (n) o.push('როგორ მუშაობდა ' + d[0] + ' ბოლო ერთი თვის განმავლობაში, რა გამოუვიდა კარგად და რას მივაქციო ყურადღება?'); if (n > 1) o.push('როგორ მუშაობდა ' + d[1] + ' წინა კვირაში?'); if (n > 2) o.push(d[2] + ' - რომელ მძღოლებთან ჰქონდა ყველაზე მეტი პრობლემა ბოლო ერთ თვეში?'); return o; }
+ function middle(title, text, again) { var d = el('div', 'denied'); d.appendChild(el('h2', null, title)); d.appendChild(el('p', null, text)); if (again) { var o = el('div', 'opts'), b = el('button', null, 'ხელახლა ცდა'); o.style.justifyContent = 'center'; b.type = 'button'; b.onclick = load; o.appendChild(b); d.appendChild(o); } return d; }
+ function draw() {
+  if (!root) return; var th = $('thread'), closed = !!S.problem; th.textContent = ''; $('f').hidden = closed; $('new').disabled = closed;
+  var cl = $('chats'); cl.textContent = ''; S.chats.forEach(function (c) { var b = el('button', c.id === S.chat ? 'on' : '', c.title || 'საუბარი'); b.type = 'button'; b.title = c.title || ''; if (c.id === S.chat) b.setAttribute('aria-current', 'true'); b.onclick = function () { openChat(c.id); }; cl.appendChild(b); });
+  $('send').disabled = S.busy || !!S.off || !S.loaded;
+  if (S.problem === 'denied') { th.appendChild(middle('ამ ანგარიშით Astra-ს გამოყენება არ შეიძლება', 'Astra მხოლოდ არჩეული მენეჯერებისთვისაა. არაფერი წაკითხულა და არაფერი გაგზავნილა.')); return; }
+  if (S.problem === 'absent') { th.appendChild(middle('Astra ჯერ არ არის ჩართული', 'სერვერის ნაწილი დაყენებული არ არის, ამიტომ კითხვის დასმა ჯერ შეუძლებელია.')); return; }
+  if (S.problem) { th.appendChild(middle('Astra ვერ ჩაიტვირთა', 'საუბრების წაკითხვა ვერ მოხერხდა.', true)); return; }
+  if (S.off) th.appendChild(el('div', 'warn', S.off + ' ადრინდელი საუბრების ნახვა შესაძლებელია.'));
+  if (S.warn && !S.off) th.appendChild(el('div', 'warn', S.warn));
+  if (!S.turns.length && !S.pending) {
+   if (S.loading || S.busy) { var l = el('div', 'wait'); l.appendChild(el('span', 'dot')); l.appendChild(document.createTextNode('იტვირთება…')); th.appendChild(l); return; }
+   var e = el('div', 'empty'); e.appendChild(el('h2', null, 'რით დაგეხმაროთ?')); e.appendChild(el('p', null, 'ჰკითხეთ ჩვეულებრივი ქართულით. ახლა შეგიძლიათ ჰკითხოთ დაგეგმვაზე, კვირის ფინანსურ შედეგებზე, ტვირთის ხარისხზე, ცვლის დახურვასა და გაუქმებულ ან წაშლილ ტვირთებზე. ყოველ პასუხს წყარო ახლავს.')); var sg = el('div', 'sugs');
+   if (!S.off) examples().forEach(function (q) { var b = el('button', null, q); b.type = 'button'; b.onclick = function () { ask(q); }; sg.appendChild(b); }); e.appendChild(sg); e.appendChild(el('p', 'note', 'საუბრები პირადია: მათ მხოლოდ თქვენ ხედავთ. თქვენი კითხვის ტექსტი და სახელები AI-ს არ გადაეცემა, მხოლოდ საჭირო ციფრები და ფაქტები.')); th.appendChild(e); return; }
+  S.turns.forEach(function (t, i) { th.appendChild(el('div', 'q', t.question)); th.appendChild(answerNode(t, i === S.turns.length - 1)); });
+  if (S.pending) { th.appendChild(el('div', 'q', S.pending)); var w = el('div', 'a'), x = el('div', 'wait'); x.appendChild(el('span', 'dot')); x.appendChild(document.createTextNode('…')); w.appendChild(x); th.appendChild(w); }
+  if (S.stuck) { var st = el('div', 'opts'), sb1 = el('button', null, 'პასუხი ისევ მზადდება · შემოწმება'); sb1.type = 'button'; sb1.onclick = function () { S.stuck = false; S.polls = 30; draw(); read(S.chat, true); }; st.appendChild(sb1); th.appendChild(st); }
+  var lastT = S.turns[S.turns.length - 1]; if (lastT && lastT.state === 'done' && !S.busy && !S.off) { var f = el('div', 'opts'); ['რომელ მძღოლებთან ჰქონდა ყველაზე მეტი პრობლემა?', 'მაჩვენე კონკრეტული მაგალითები.', 'წინა თვესთან შედარებით გაუმჯობესდა?'].forEach(function (q) { var b = el('button', null, q); b.type = 'button'; b.onclick = function () { ask(q); }; f.appendChild(b); }); th.appendChild(f); }
+  toQuestion();
+ }
+ /* a finished answer is read from its beginning: the last question goes to the top of the view, not the end of the page */
+ function toQuestion() { if (!on()) return; var th = $('thread'), qs = th.querySelectorAll('.q'), lq = qs[qs.length - 1]; if (!lq) return;
+  if (!narrow.matches) { th.scrollTop = lq.offsetTop - th.offsetTop - 12; return; }
+  var bar = document.querySelector('.topbar'), stuck = bar && /sticky|fixed/.test(getComputedStyle(bar).position) ? bar.getBoundingClientRect().height : 0; window.scrollTo(0, Math.max(0, lq.getBoundingClientRect().top + window.scrollY - stuck - 10)); }
+ function grow() { var t = $('t'); t.style.height = 'auto'; t.style.height = Math.min(140, Math.max(46, t.scrollHeight + 2)) + 'px'; }
+ /* on a computer the conversation fills the window under the menu; on a phone the page itself scrolls and the question box stays at the bottom */
+ function fit() { if (!host || !host.isConnected) return; $('t').placeholder = narrow.matches ? 'ჰკითხეთ Astra-ს' : 'ჰკითხეთ Astra-ს ჩვეულებრივი ქართულით'; host.style.setProperty('--ast-h', Math.max(440, Math.floor(window.innerHeight - host.getBoundingClientRect().top - window.scrollY - 28)) + 'px'); }
+ var AST_CSS = ":host{display:block;font-family:\"FRS Georgian\",\"Noto Sans Georgian\",\"Segoe UI\",system-ui,sans-serif;font-size:14px;font-weight:400;line-height:1.6;letter-spacing:normal;text-align:left;color:var(--ink);--ink:var(--u-text);--copy:var(--u-text);--muted:color-mix(in srgb,var(--u-muted) 82%,var(--u-text));--green:var(--u-green);--mint:var(--u-soft);--line:var(--u-line);--soft:var(--u-detail);--amber:color-mix(in srgb,var(--u-pend-text) 70%,var(--u-text));--amberbg:var(--u-pend-bg);--blue:var(--u-tag-text);--bluebg:var(--u-tag);--panel:var(--u-panel);--on:var(--u-on);--deep:color-mix(in srgb,var(--u-green) 86%,var(--u-text))}\n*{box-sizing:border-box}\nbutton{font:inherit;color:inherit;cursor:pointer;background:none;border:0;padding:0}button:disabled{opacity:.45;cursor:default}\nbutton:focus-visible,textarea:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--green);outline-offset:1px;border-radius:6px}\n.app{display:grid;grid-template-columns:270px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);height:var(--ast-h,640px);background:var(--u-detail2);border:1px solid var(--line);border-radius:12px;overflow:hidden}\nheader{grid-column:1/-1;display:flex;align-items:center;gap:14px;padding:10px 18px;background:var(--panel);border-bottom:1px solid var(--line)}\nheader h1{font-size:16px;margin:0;letter-spacing:-.01em}header h1 small{font-weight:500;color:var(--muted);font-size:12.5px;margin-left:8px}\n.demo{margin-left:auto;display:flex;align-items:center;gap:8px;font-size:12px;color:var(--amber);background:var(--amberbg);border:1px solid var(--u-note-line);border-radius:8px;padding:5px 10px}\n.demo select{font:inherit;font-size:12px;border:1px solid #e6d3b2;border-radius:6px;padding:3px 6px;background:var(--panel);color:var(--ink);max-width:260px}\naside{border-right:1px solid var(--line);background:var(--panel);overflow:auto;padding:12px}\n.newBtn{width:100%;text-align:center;padding:9px 10px;border-radius:8px;background:var(--green);color:var(--on);font-weight:600}\n.newBtn:hover{background:var(--deep)}\n.chats{margin-top:12px;display:flex;flex-direction:column;gap:4px}\n.chats button{text-align:left;padding:8px 10px;border-radius:8px;font-size:12.8px;color:var(--copy);display:block;width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}\n.chats button:hover{background:var(--soft)}.chats button.on{background:var(--mint);color:var(--green);font-weight:600}\n.private{margin-top:14px;font-size:11.5px;color:var(--muted);line-height:1.5}\nmain{display:flex;flex-direction:column;min-height:0}\n#thread{flex:1;overflow:auto;padding:22px max(18px,calc(50% - 430px)) 12px}\n.empty{max-width:640px;margin:6vh auto 0;text-align:center;color:var(--copy)}.empty h2{font-size:19px;margin:0 0 6px}.sugs{display:flex;flex-direction:column;gap:8px;margin-top:18px}\n.sugs button{border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:10px 14px;text-align:left;font-size:13.3px}.sugs button:hover{border-color:var(--u-confirm-line);background:var(--mint)}\n.q{margin:18px 0 8px auto;max-width:78%;width:fit-content;background:var(--green);color:var(--on);padding:10px 14px;border-radius:14px 14px 4px 14px;white-space:pre-wrap}\n.a{background:var(--panel);border:1px solid var(--line);border-radius:14px 14px 14px 4px;padding:14px 16px;max-width:96%}\n.scope{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:12px;color:var(--muted);margin-bottom:10px;padding-bottom:9px;border-bottom:1px dashed var(--line)}\n.scope b{color:var(--copy);font-weight:600}.pill{background:var(--soft);border-radius:6px;padding:1px 8px;color:var(--copy)}.pill.inh{background:var(--bluebg);color:var(--blue)}\n.link{color:var(--green);text-decoration:underline;text-underline-offset:2px;font-size:12px}\n.sim{display:inline-block;font-size:11px;color:var(--amber);background:var(--amberbg);border:1px solid var(--u-note-line);border-radius:6px;padding:0 7px;margin-left:auto}\n.lead{font-size:14.6px;line-height:1.75;margin:0 0 6px;color:var(--ink)}\ndetails.sec{border-top:1px solid var(--soft);padding:8px 0 2px}details.sec>summary{cursor:pointer;font-weight:620;font-size:13px;color:var(--copy);list-style:none;display:flex;align-items:center;gap:8px}\ndetails.sec>summary::-webkit-details-marker{display:none}details.sec>summary:before{content:\"▸\";color:var(--muted);font-size:11px}details.sec[open]>summary:before{content:\"▾\"}\ndetails.sec>summary .n{white-space:nowrap;flex:none;font-weight:500;color:var(--muted);font-size:12px}\n.it{padding:8px 0 8px 12px;border-left:3px solid var(--line);margin:8px 0 8px 3px}.it.good{border-color:#8fcbbd}.it.watch{border-color:#e3b873}.it.hyp{border-color:#a9bccb}.it.mgr{border-color:#c9a7d8}.it.rec{border-color:#7fb1e0}\n.it p{margin:0 0 3px}.it .unc{color:var(--amber);font-size:12.6px}.it .sug{color:var(--ink);font-size:13px}.it .sug b{color:var(--green);font-weight:620}\n.chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:5px}.chip{font-size:11.3px;padding:1px 8px;border-radius:6px;background:var(--mint);color:var(--green)}.chip.c{background:var(--bluebg);color:var(--blue)}.chip.u{background:var(--amberbg);color:var(--amber)}.chip:hover{text-decoration:underline}\n.miss li{margin:2px 0;color:var(--copy);font-size:13px}.miss{margin:6px 0 4px;padding-left:20px}\n.kf{display:grid;grid-template-columns:150px minmax(0,1fr) auto;gap:2px 12px;font-size:12.6px;padding:6px 0;border-bottom:1px solid var(--soft)}.kf b{font-weight:600}.kf i{font-style:normal;color:var(--muted);font-size:11.6px;white-space:nowrap}\n.note{font-size:12px;color:var(--muted);margin:8px 0 0}.warn{font-size:12.6px;color:var(--amber);background:var(--amberbg);border:1px solid var(--u-note-line);border-radius:8px;padding:8px 11px;margin:6px 0}\n.rule{background:var(--mint);border:1px solid var(--u-confirm-line);border-radius:10px;padding:7px 12px;margin:0 0 10px;font-size:13.2px}.rule summary{cursor:pointer;font-size:12.6px;color:var(--green);font-weight:600}.rule p{margin:3px 0}\n.opts{display:flex;flex-wrap:wrap;gap:7px;margin-top:9px}.opts button{border:1px solid var(--u-confirm-line);background:var(--mint);color:var(--green);border-radius:8px;padding:5px 12px;font-size:13px;font-weight:600}.opts button:hover{background:var(--u-btn-hover)}\n.fix{display:none;flex-wrap:wrap;gap:8px;align-items:end;background:var(--soft);border-radius:10px;padding:10px 12px;margin:0 0 10px;font-size:12px}.fix.on{display:flex}\n.fix label{display:flex;flex-direction:column;gap:2px;color:var(--muted)}.fix select,.fix input{font:inherit;font-size:12.6px;border:1px solid var(--line);border-radius:6px;padding:4px 6px;background:var(--panel);color:var(--ink)}\n.fix .go{background:var(--green);color:var(--on);border-radius:7px;padding:6px 12px;font-weight:600}\n.wait{color:var(--muted);font-size:13px;display:flex;align-items:center;gap:8px}.dot{width:7px;height:7px;border-radius:50%;background:var(--green);animation:b 1s infinite alternate}@keyframes b{to{opacity:.25}}\nform{display:flex;gap:10px;align-items:flex-end;padding:12px max(18px,calc(50% - 430px)) 16px;background:var(--panel);border-top:1px solid var(--line)}\ntextarea{flex:1;resize:none;font:inherit;border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:46px;max-height:140px;color:var(--ink)}\n.sendBtn{background:var(--green);color:var(--on);border-radius:10px;padding:11px 18px;font-weight:650}.sendBtn:hover:not(:disabled){background:var(--deep)}\n#drawer{position:fixed;top:0;right:0;bottom:0;width:min(420px,92vw);background:var(--panel);border-left:1px solid var(--line);box-shadow:-8px 0 24px #1c333e14;padding:18px;overflow:auto;transform:translateX(105%);transition:transform .16s}#drawer.on{transform:none}\n#drawer h3{margin:0 0 10px;font-size:15px}#drawer dl{display:grid;grid-template-columns:118px 1fr;gap:6px 10px;margin:0;font-size:13px}#drawer dt{color:var(--muted)}#drawer dd{margin:0}\n#drawer .x{position:absolute;top:12px;right:14px;font-size:20px;color:var(--muted)}\n.denied{max-width:520px;margin:12vh auto;text-align:center;color:var(--copy)}\n@media(max-width:820px){.app{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr)}header{flex-wrap:wrap;gap:6px 14px;padding:8px 12px}.demo{margin-left:0;flex-wrap:wrap;min-width:0;max-width:100%}.demo select{min-width:0;width:100%;max-width:100%}.fix label,.fix select,.fix input{min-width:0;max-width:100%}.a,.q{overflow-wrap:anywhere;min-width:0}.sendBtn{padding:11px 12px}textarea{min-width:0}\n aside{display:flex;gap:8px;align-items:center;border-right:0;border-bottom:1px solid var(--line);padding:8px 12px;overflow-x:auto}.newBtn{width:auto;white-space:nowrap;padding:7px 12px;flex:none}.chats{margin:0;flex-direction:row}.chats button{width:auto;max-width:190px;flex:none}.private{display:none}\n #thread{padding:12px}form{padding:10px 12px}.q{max-width:92%}.a{max-width:100%;padding:12px}.kf{grid-template-columns:1fr}.sim{margin-left:0}}\n[hidden]{display:none!important}\nh1,h2,h3{font-family:inherit;color:var(--ink)}\n#say{margin:0 max(18px,calc(50% - 430px)) 8px}\ntextarea{background:var(--u-input)}textarea::placeholder{color:var(--muted);opacity:1}\n@media(min-width:821px){.empty .note{display:none}}\n#drawer{z-index:60;visibility:hidden}#drawer.on{visibility:visible}\n@media(max-width:820px){.app{display:block;height:auto;overflow:visible;border-radius:10px}header{border-radius:10px 10px 0 0}main{display:block}#thread{overflow:visible;min-height:46vh}#say{margin:0 12px 8px}form{position:sticky;bottom:0;z-index:5;border-radius:0 0 10px 10px}textarea{font-size:16px}.kf,.it,.lead{overflow-wrap:anywhere}}";
+ var SKELETON = '<div class="app"><header><h1>Astra <small>მენეჯმენტის თანაშემწე</small></h1></header>' +
+  '<aside aria-label="საუბრები"><button class="newBtn" id="new" type="button">+ ახალი საუბარი</button><div class="chats" id="chats"></div><p class="private">საუბრები პირადია: მათ მხოლოდ თქვენ ხედავთ. Astra რჩევას იძლევა — შედეგებს წესები ითვლის, პასუხისმგებლობასა და გამონაკლისებს მენეჯერი წყვეტს.</p></aside>' +
+  '<main><div id="thread" aria-live="polite"></div><div id="say" class="warn" role="status" hidden></div><form id="f"><textarea id="t" rows="1" maxlength="1500" placeholder="ჰკითხეთ Astra-ს ჩვეულებრივი ქართულით" aria-label="კითხვა"></textarea><button class="sendBtn" id="send" type="submit">გაგზავნა</button></form></main></div>' +
+  '<div id="drawer" role="dialog" aria-label="წყარო"><button class="x" type="button" id="dx" aria-label="დახურვა">×</button><div id="dbody"></div></div>';
+ function mount() {
+  if (page) return; page = document.createElement('div'); page.className = 'u-page astPage'; page.id = 'u-astra'; host = document.createElement('div'); host.className = 'astHost'; page.appendChild(host);
+  root = host.attachShadow({ mode: 'open' }); root.innerHTML = '<style>' + AST_CSS + '</style>' + SKELETON;
+  $('f').addEventListener('submit', function (e) { e.preventDefault(); var v = $('t').value; if (ask(v, null, true)) { $('t').value = ''; grow(); } });
+  $('t').addEventListener('input', grow); $('t').addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('f').requestSubmit(); } });
+  $('new').onclick = newChat; $('dx').onclick = function () { $('drawer').classList.remove('on'); };
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && on() && $('drawer').classList.contains('on')) { e.stopPropagation(); $('drawer').classList.remove('on'); } }, true);
+  window.addEventListener('resize', fit);
+ }
+ /* until the server has said yes there is no menu entry; no answer, an older server or a refusal all mean no */
+ var MAY = { email: null, ok: false, tries: 0 };
+ function may() { if (!mgiActive_()) return false; if (MAY.email !== USER.email) { MAY = { email: USER.email, ok: false, tries: 0 }; askMay(MAY); } return MAY.ok; }
+ function askMay(m) { Promise.resolve().then(function () { return sb.rpc('astra_chat_me_v1', {}); }).then(function (r) { return r; }, function () { return { data: null, error: { code: 'NET' } }; }).then(function (r) { if (m !== MAY) return;
+  if (r.error && trouble(r) === 'error') { if (++m.tries <= 4) setTimeout(function () { if (m === MAY) askMay(m); }, 3000 * m.tries); return; } m.ok = !!(r.data && r.data.allowed === true); if (m.ok) paintNav(); }); }
+ PAGES.astra = {
+  paint: function (view) {
+   if (S.email !== USER.email) { reset(); S.email = USER.email; } mount();
+   if (view.firstChild !== page || view.childNodes.length !== 1) { view.innerHTML = ''; view.appendChild(page); fit(); setTimeout(fit, 0); draw(); if (waiting()) { S.polls = 0; S.stuck = false; read(S.chat, true); } }
+   if (!S.loaded && !S.loading && !S.problem) load();
+  },
+  refresh: function (manual, current) { if (!manual || !current || S.loading || S.busy) return; if (S.loaded) return list(); S.problem = ''; return load(); }
+ };
+ sb.auth.onAuthStateChange(function (ev) { if (ev === 'SIGNED_OUT') { MAY = { email: null, ok: false, tries: 0 }; setTimeout(reset, 0); } });
+ return { S: function () { return S; }, reset: reset, may: may };
 })();
 
 })();
